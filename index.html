@@ -1296,7 +1296,7 @@
                   <div class="form-group"><label for="iNarizCubierta">NARIZ DE CUBIERTA</label><input id="iNarizCubierta" type="text"></div>
                   <div class="form-group"><label for="iColorCubierta">COLOR DE CUBIERTA</label><input id="iColorCubierta" type="text"></div>
                   <div class="form-group"><label for="iMedidaDefinitiva">TOMAR MEDIDAS DEFINITVA</label><input id="iMedidaDefinitiva" type="text"></div>
-                  <div class="form-group"><label for="iZoclo">ZOCLO DE MADERA</label><input id="iZoclo" type="text" value="EL CLIENTE DEBE FORRAR ESE ZOCLO CON AZULEJO"></div>
+                  <div class="form-group"><label for="iZoclo">ZOCLO DE MADERA</label><input id="iZoclo"type="text"></div>
                   <div class="form-group"><label for="iVarios">VARIOS</label><input id="iVarios" type="text"></div>
                 </div>
               </form>
@@ -2387,14 +2387,41 @@
     let respaldoPendiente = null;
 
     function inyectarLogosAE() {
-      const tpl = document.getElementById('tplLogoAE');
-      if (!tpl) return;
-      document.querySelectorAll('.ae-logo-slot').forEach(slot => {
-        slot.innerHTML = '';
-        slot.appendChild(tpl.content.cloneNode(true));
-      });
-    }
+  document.querySelectorAll(".ae-logo-slot").forEach(slot => {
+    const size = parseInt(slot.dataset.logoSize || "44", 10);
+    const width = Math.round(size * 1.08);
+    const height = size;
 
+    slot.innerHTML = `
+      <svg class="ae-logo-svg" width="${width}" height="${height}" viewBox="0 0 260 255" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AE Acabados Especiales">
+        <circle cx="88" cy="72" r="52" fill="#5c1a24"/>
+        <rect x="128" y="34" width="54" height="5" fill="#5c1a24"/>
+        <rect x="135" y="45" width="47" height="5" fill="#5c1a24"/>
+        <rect x="139" y="56" width="43" height="5" fill="#5c1a24"/>
+        <rect x="141" y="67" width="41" height="5" fill="#5c1a24"/>
+        <path d="M58 106H24V168H48" stroke="#5c1a24" stroke-width="4.5" stroke-linecap="square"/>
+        <path d="M138 228L154 208L170 228A58 58 0 1 0 156 102" stroke="#5c1a24" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M88 38L36 164H61L71 139H107L117 164H142L99 38H88ZM79 118L93 80L106 118H79Z" fill="#5c1a24" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M116 64H182V85H139V103H177V123H139V143H183V164H116V64Z" fill="#573318" stroke="#ffffff" stroke-width="4.5" stroke-linejoin="round"/>
+        <rect x="18" y="168" width="224" height="24" fill="#573318"/>
+        <text x="130" y="184" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.4">
+          ACABADOS ESPECIALES
+        </text>
+        <text x="130" y="206" text-anchor="middle" fill="#5c1a24" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="500" letter-spacing="0.4">
+          Clósets y cocinas integrales
+        </text>
+        <g stroke="#5c1a24" stroke-width="5.5" stroke-linecap="square">
+          <line x1="48" y1="234" x2="72" y2="210"/>
+          <line x1="62" y1="234" x2="86" y2="210"/>
+          <line x1="76" y1="234" x2="100" y2="210"/>
+          <line x1="90" y1="234" x2="114" y2="210"/>
+          <line x1="104" y1="234" x2="128" y2="210"/>
+          <line x1="118" y1="234" x2="138" y2="214"/>
+        </g>
+      </svg>
+    `;
+  });
+}
     function mostrarToast(mensaje) {
       const banner = document.getElementById('toastBanner');
       if (!banner) return;
@@ -3397,7 +3424,6 @@
       asignarTexto('otColorPuertas', ptaColor);
       asignarTexto('otMaterialPuertas', ptaMat);
       asignarTexto('otPtasCristal', ptasCristal);
-      asignarTexto('otPosicionBeta', beta);
       asignarTexto('otJaladeras', jaladeras);
       asignarTexto('otCorredera', corredera);
       asignarTexto('otVistas', vistas);
