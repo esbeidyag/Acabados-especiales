@@ -2322,22 +2322,17 @@
     </div>
   </div>
 
-  <script>
-    const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
-    const SUPABASE_ANON_KEY = 'ooplaztfjlhgxndroewz';
-    const TABLA_CONTRATOS_AE = 'Acabados especiales';
-
-    <script>
-    const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
-    const SUPABASE_ANON_KEY = 'ooplaztfjlhgxndroewz'; // Reemplaza por tu clave anon/publishable real
-
-    const TABLAS_AE = {
-      usuarios: 'usuarios_ae',
-      contratos: 'contratos_ae',
-      inventario: 'inventario_ae',
-      gastos: 'gastos_ae',
-      costos: 'costos_ae'
-    };
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
+  const SUPABASE_ANON_KEY = 'PEGA_AQUI_TU_CLAVE_ANON_PUBLIC_DE_SUPABASE'; // Reemplaza por tu clave anon/publishable real
+  const TABLAS_AE = {
+    usuarios: 'usuarios_ae',
+    contratos: 'contratos_ae',
+    inventario: 'inventario_ae',
+    gastos: 'gastos_ae',
+    costos: 'costos_ae'
+  };
 
     const supabaseClient = (
       window.supabase &&
