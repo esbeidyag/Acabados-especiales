@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Acabados Especiales — Gestión Integral</title>
   <base target="_top">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --accent-color: #610808;
@@ -852,10 +853,10 @@
 
     @page {
       size: letter portrait;
-      margin: 0.3in;
+      margin: 0.25in;
     }
 
-  @media print {
+    @media print {
       *,
       *::before,
       *::after {
@@ -875,7 +876,6 @@
         background: #ffffff !important;
       }
 
-      /* Oculta elementos fuera de la app y la navegación/encabezados */
       body > *:not(.app-container),
       .sidebar,
       .content-header,
@@ -889,7 +889,6 @@
         display: none !important;
       }
 
-      /* Libera altura y scroll de los contenedores reales de tu HTML */
       .app-container,
       .main-content,
       .content-body,
@@ -905,101 +904,69 @@
         background: #ffffff !important;
       }
 
-      /* Oculta cualquier hoja que no esté activa (incluida la Orden de Trabajo) */
       .contrato-container:not(.print-active),
       .orden-trabajo-container:not(.print-active),
       .ot-full-sheet:not(.print-active) {
-    display: none !important;
-  }
-
-       .contrato-container.print-active {
-    display: block !important;
-    visibility: visible !important;
-    position: static !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 10px 14px !important;
-    border: 2px solid #000000 !important;
-    background: #ffffff !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
-
-      /* Oculta las hojas que no fueron seleccionadas */
-      .contrato-container:not(.print-active) {
         display: none !important;
       }
-     @page {
-  size: letter portrait;
-  margin: 0.25in;
-}
-      /* Muestra las hojas activas (Contrato Hoja 1, Hoja 2 y Orden de Trabajo) */
-      @media print {
-  .contrato-container.print-active {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    visibility: visible !important;
-    position: static !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 10.25in !important;
-    height: auto !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 16px 18px !important;
-    border: 2px solid #000000 !important;
-    background: #ffffff !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
 
-}
+      .contrato-container.print-active {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        visibility: visible !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 10.25in !important;
+        height: auto !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 16px 18px !important;
+        border: 2px solid #000000 !important;
+        background: #ffffff !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
 
-  /* Amplía de forma proporcional los bloques internos dentro de cada hoja */
-  .contrato-container.print-active .ae-recibo-box {
-    padding: 10px 12px 12px 12px !important;
-  }
+      .contrato-container.print-active .ae-recibo-box {
+        padding: 10px 12px 12px 12px !important;
+      }
 
-  .contrato-container.print-active .ae-field-line {
-    margin-bottom: 8px !important;
-    line-height: 1.55 !important;
-  }
+      .contrato-container.print-active .ae-field-line {
+        margin-bottom: 8px !important;
+        line-height: 1.55 !important;
+      }
 
-  .contrato-container.print-active .ae-espec-box {
-    padding: 10px 12px !important;
-  }
+      .contrato-container.print-active .ae-espec-box {
+        padding: 10px 12px !important;
+      }
 
-  .contrato-container.print-active .ae-espec-grid td {
-    padding: 5px 6px !important;
-  }
+      .contrato-container.print-active .ae-espec-grid td {
+        padding: 5px 6px !important;
+      }
 
-  .contrato-container.print-active .ae-obs-box {
-    flex: 1 1 auto !important;
-    min-height: 180px !important;
-    padding: 12px 14px !important;
-  }
+      .contrato-container.print-active .ae-obs-box {
+        flex: 1 1 auto !important;
+        min-height: 180px !important;
+        padding: 12px 14px !important;
+      }
 
-  .contrato-container.print-active .ae-condiciones-wrapper {
-    flex: 1 1 auto !important;
-    min-height: 220px !important;
-  }
+      .contrato-container.print-active .ae-condiciones-wrapper {
+        flex: 1 1 auto !important;
+        min-height: 220px !important;
+      }
 
-  .contrato-container.print-active .ae-condiciones-body {
-    font-size: 0.7rem !important;
-    line-height: 1.6 !important;
-    padding: 10px 14px !important;
-  }
+      .contrato-container.print-active .ae-condiciones-body {
+        font-size: 0.7rem !important;
+        line-height: 1.6 !important;
+        padding: 10px 14px !important;
+      }
 
-  .contrato-container.print-active .ae-firmas-footer {
-    padding: 44px 55px 8px 55px !important;
-    }
+      .contrato-container.print-active .ae-firmas-footer {
+        padding: 44px 55px 8px 55px !important;
+      }
 
-          /* Conserva el diseño flex de la Orden de Trabajo (.ot-full-sheet) */
       .contrato-container.ot-full-sheet.print-active {
         display: flex !important;
         flex-direction: column !important;
@@ -1013,23 +980,16 @@
         visibility: visible !important;
       }
 
-      /* Salto de página después de Hoja 1 y Hoja 2 del contrato */
       #areaRecibo.print-active,
       #areaReciboPag2.print-active {
         break-after: page !important;
         page-break-after: always !important;
       }
 
-      /* Sin salto extra después de la última hoja */
       .contrato-container.print-active:last-of-type {
         break-after: auto !important;
         page-break-after: auto !important;
       }
-
-      @page {
-        size: letter portrait;
-        margin: 0.3in;
-  }
     }
   </style>
 </head>
@@ -1296,7 +1256,7 @@
                   <div class="form-group"><label for="iNarizCubierta">NARIZ DE CUBIERTA</label><input id="iNarizCubierta" type="text"></div>
                   <div class="form-group"><label for="iColorCubierta">COLOR DE CUBIERTA</label><input id="iColorCubierta" type="text"></div>
                   <div class="form-group"><label for="iMedidaDefinitiva">TOMAR MEDIDAS DEFINITVA</label><input id="iMedidaDefinitiva" type="text"></div>
-                  <div class="form-group"><label for="iZoclo">ZOCLO DE MADERA</label><input id="iZoclo"type="text"></div>
+                  <div class="form-group"><label for="iZoclo">ZOCLO DE MADERA</label><input id="iZoclo" type="text"></div>
                   <div class="form-group"><label for="iVarios">VARIOS</label><input id="iVarios" type="text"></div>
                 </div>
               </form>
@@ -2363,6 +2323,14 @@
   </div>
 
   <script>
+    const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
+    const SUPABASE_ANON_KEY = 'PEGA_AQUI_TU_CLAVE_ANON_PUBLIC_DE_SUPABASE';
+    const TABLA_CONTRATOS_AE = 'Acabados especiales';
+
+    const supabaseClient = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith('PEGA_AQUI'))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
     const STORAGE_KEY_CONTRATOS = 'db_contratos_ae';
     const STORAGE_KEY_INVENTARIO = 'db_inventario_ae';
     const STORAGE_KEY_COSTOS = 'costos_contratos_ae';
@@ -2387,41 +2355,42 @@
     let respaldoPendiente = null;
 
     function inyectarLogosAE() {
-  document.querySelectorAll(".ae-logo-slot").forEach(slot => {
-    const size = parseInt(slot.dataset.logoSize || "44", 10);
-    const width = Math.round(size * 1.08);
-    const height = size;
+      document.querySelectorAll(".ae-logo-slot").forEach(slot => {
+        const size = parseInt(slot.dataset.logoSize || "44", 10);
+        const width = Math.round(size * 1.08);
+        const height = size;
 
-    slot.innerHTML = `
-      <svg class="ae-logo-svg" width="${width}" height="${height}" viewBox="0 0 260 255" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AE Acabados Especiales">
-        <circle cx="88" cy="72" r="52" fill="#5c1a24"/>
-        <rect x="128" y="34" width="54" height="5" fill="#5c1a24"/>
-        <rect x="135" y="45" width="47" height="5" fill="#5c1a24"/>
-        <rect x="139" y="56" width="43" height="5" fill="#5c1a24"/>
-        <rect x="141" y="67" width="41" height="5" fill="#5c1a24"/>
-        <path d="M58 106H24V168H48" stroke="#5c1a24" stroke-width="4.5" stroke-linecap="square"/>
-        <path d="M138 228L154 208L170 228A58 58 0 1 0 156 102" stroke="#5c1a24" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M88 38L36 164H61L71 139H107L117 164H142L99 38H88ZM79 118L93 80L106 118H79Z" fill="#5c1a24" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M116 64H182V85H139V103H177V123H139V143H183V164H116V64Z" fill="#573318" stroke="#ffffff" stroke-width="4.5" stroke-linejoin="round"/>
-        <rect x="18" y="168" width="224" height="24" fill="#573318"/>
-        <text x="130" y="184" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.4">
-          ACABADOS ESPECIALES
-        </text>
-        <text x="130" y="206" text-anchor="middle" fill="#5c1a24" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="500" letter-spacing="0.4">
-          Clósets y cocinas integrales
-        </text>
-        <g stroke="#5c1a24" stroke-width="5.5" stroke-linecap="square">
-          <line x1="48" y1="234" x2="72" y2="210"/>
-          <line x1="62" y1="234" x2="86" y2="210"/>
-          <line x1="76" y1="234" x2="100" y2="210"/>
-          <line x1="90" y1="234" x2="114" y2="210"/>
-          <line x1="104" y1="234" x2="128" y2="210"/>
-          <line x1="118" y1="234" x2="138" y2="214"/>
-        </g>
-      </svg>
-    `;
-  });
-}
+        slot.innerHTML = `
+          <svg class="ae-logo-svg" width="${width}" height="${height}" viewBox="0 0 260 255" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AE Acabados Especiales">
+            <circle cx="88" cy="72" r="52" fill="#5c1a24"/>
+            <rect x="128" y="34" width="54" height="5" fill="#5c1a24"/>
+            <rect x="135" y="45" width="47" height="5" fill="#5c1a24"/>
+            <rect x="139" y="56" width="43" height="5" fill="#5c1a24"/>
+            <rect x="141" y="67" width="41" height="5" fill="#5c1a24"/>
+            <path d="M58 106H24V168H48" stroke="#5c1a24" stroke-width="4.5" stroke-linecap="square"/>
+            <path d="M138 228L154 208L170 228A58 58 0 1 0 156 102" stroke="#5c1a24" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M88 38L36 164H61L71 139H107L117 164H142L99 38H88ZM79 118L93 80L106 118H79Z" fill="#5c1a24" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M116 64H182V85H139V103H177V123H139V143H183V164H116V64Z" fill="#573318" stroke="#ffffff" stroke-width="4.5" stroke-linejoin="round"/>
+            <rect x="18" y="168" width="224" height="24" fill="#573318"/>
+            <text x="130" y="184" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.4">
+              ACABADOS ESPECIALES
+            </text>
+            <text x="130" y="206" text-anchor="middle" fill="#5c1a24" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="500" letter-spacing="0.4">
+              Clósets y cocinas integrales
+            </text>
+            <g stroke="#5c1a24" stroke-width="5.5" stroke-linecap="square">
+              <line x1="48" y1="234" x2="72" y2="210"/>
+              <line x1="62" y1="234" x2="86" y2="210"/>
+              <line x1="76" y1="234" x2="100" y2="210"/>
+              <line x1="90" y1="234" x2="114" y2="210"/>
+              <line x1="104" y1="234" x2="128" y2="210"/>
+              <line x1="118" y1="234" x2="138" y2="214"/>
+            </g>
+          </svg>
+        `;
+      });
+    }
+
     function mostrarToast(mensaje) {
       const banner = document.getElementById('toastBanner');
       if (!banner) return;
@@ -3048,7 +3017,28 @@
       });
     }
 
-    function initializeApp() {
+    async function obtenerContratosRemotos() {
+      const localLista = JSON.parse(localStorage.getItem(STORAGE_KEY_CONTRATOS)) || [];
+      if (!supabaseClient) return localLista;
+
+      const { data, error } = await supabaseClient
+        .from(TABLA_CONTRATOS_AE)
+        .select('*');
+
+      if (error) {
+        console.error('Error leyendo contratos desde Supabase:', error.message);
+        return localLista;
+      }
+
+      if (Array.isArray(data) && data.length > 0) {
+        localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(data));
+        return data;
+      }
+
+      return localLista;
+    }
+
+    async function initializeApp() {
       inyectarLogosAE();
 
       if (obtenerUsuariosBD().length === 0) {
@@ -3204,6 +3194,8 @@
         registrarBitacora('Inicializó el sistema con datos de respaldo operativos');
       }
 
+      await obtenerContratosRemotos();
+
       const usuarioActivo = obtenerUsuarioActivo();
       aplicarPreferenciasUsuario(usuarioActivo);
       actualizarBarraUsuario();
@@ -3235,7 +3227,7 @@
       actualizarDashboard();
     }
 
-    function showTab(tabId, event) {
+    async function showTab(tabId, event) {
       document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
       document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
 
@@ -3257,6 +3249,7 @@
 
       const tabLower = tabId.toLowerCase();
       if (tabLower === 'dashboard') {
+        await obtenerContratosRemotos();
         actualizarDashboard();
       } else if (tabLower === 'contrato') {
         inyectarLogosAE();
@@ -3268,9 +3261,11 @@
         }
         actualizarVistaPrevia();
       } else if (tabLower === 'tiempos de entrega') {
+        await obtenerContratosRemotos();
         cargarTablaContratos();
         renderizarFiltrosGuardados();
       } else if (tabLower === 'fabrica') {
+        await obtenerContratosRemotos();
         cargarTablaFabrica();
       } else if (tabLower === 'gastos') {
         poblarSelectoresProyectosGastos();
@@ -3437,62 +3432,61 @@
       asignarTexto('otVarios', varios);
     }
 
-   function limpiarClasesImpresion() {
-  document
-    .querySelectorAll('.contrato-container.print-active, .orden-trabajo-container.print-active, [data-print-sheet="true"].print-active')
-    .forEach(el => el.classList.remove('print-active'));
+    function limpiarClasesImpresion() {
+      document
+        .querySelectorAll('.contrato-container.print-active, .orden-trabajo-container.print-active, [data-print-sheet="true"].print-active')
+        .forEach(el => el.classList.remove('print-active'));
 
-  document
-    .querySelectorAll('.card.print-card-active, .tab-content.print-tab-active')
-    .forEach(el => {
-      el.classList.remove('print-card-active');
-      el.classList.remove('print-tab-active');
-    });
-}
+      document
+        .querySelectorAll('.card.print-card-active, .tab-content.print-tab-active')
+        .forEach(el => {
+          el.classList.remove('print-card-active');
+          el.classList.remove('print-tab-active');
+        });
+    }
 
-function activarBloqueParaImpresion(el) {
-  if (!el) return;
-  el.classList.add('print-active');
+    function activarBloqueParaImpresion(el) {
+      if (!el) return;
+      el.classList.add('print-active');
 
-  const parentCard = el.closest('.card');
-  if (parentCard) parentCard.classList.add('print-card-active');
+      const parentCard = el.closest('.card');
+      if (parentCard) parentCard.classList.add('print-card-active');
 
-  const parentTab = el.closest('.tab-content');
-  if (parentTab) parentTab.classList.add('print-tab-active');
-}
+      const parentTab = el.closest('.tab-content');
+      if (parentTab) parentTab.classList.add('print-tab-active');
+    }
 
-function imprimirSeccion(idElemento) {
-  actualizarVistaPrevia();
-  limpiarClasesImpresion();
+    function imprimirSeccion(idElemento) {
+      actualizarVistaPrevia();
+      limpiarClasesImpresion();
 
-  const idsObjetivo = [];
+      const idsObjetivo = [];
 
-  if (idElemento === 'grupoRecibo' || idElemento === 'todoContratoYOrden' || idElemento === 'ordenTrabajo') {
-    // Incluye las 2 hojas del contrato y la orden de trabajo
-    idsObjetivo.push('areaRecibo', 'areaReciboPag2', 'areaOrdenTrabajo', 'ordenTrabajo');
-  } else {
-    idsObjetivo.push(idElemento);
-  }
+      if (idElemento === 'grupoRecibo' || idElemento === 'todoContratoYOrden' || idElemento === 'ordenTrabajo') {
+        idsObjetivo.push('areaRecibo', 'areaReciboPag2', 'areaOrdenTrabajo', 'ordenTrabajo');
+      } else {
+        idsObjetivo.push(idElemento);
+      }
 
-  idsObjetivo.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) activarBloqueParaImpresion(el);
-  });
+      idsObjetivo.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) activarBloqueParaImpresion(el);
+      });
 
-  const handleAfterPrint = () => {
-    limpiarClasesImpresion();
-    window.removeEventListener('afterprint', handleAfterPrint);
-  };
-  window.addEventListener('afterprint', handleAfterPrint);
+      const handleAfterPrint = () => {
+        limpiarClasesImpresion();
+        window.removeEventListener('afterprint', handleAfterPrint);
+      };
+      window.addEventListener('afterprint', handleAfterPrint);
 
-  window.print();
-}
+      window.print();
+    }
 
     function obtenerContratosBD() {
       return JSON.parse(localStorage.getItem(STORAGE_KEY_CONTRATOS)) || [];
     }
 
-    function guardarContrato() {
+    async function guardarContrato() {
       const editIndex = parseInt(document.getElementById('editIndex').value || '-1', 10);
       const usuario = obtenerUsuarioActivo();
       const etiquetaUsuario = `${usuario.nombre} (${usuario.rol})`;
@@ -3515,25 +3509,46 @@ function imprimirSeccion(idElemento) {
       if (!contratoData.iEstatusContrato) {
         contratoData.iEstatusContrato = 'Activo';
       }
+      if (!contratoData.iIdContrato || !contratoData.iIdContrato.trim()) {
+        contratoData.iIdContrato = generarNuevoId();
+      }
 
       const contratos = obtenerContratosBD();
+      const esEdicion = !Number.isNaN(editIndex) && editIndex >= 0 && editIndex < contratos.length;
 
-      if (!Number.isNaN(editIndex) && editIndex >= 0 && editIndex < contratos.length) {
+      if (esEdicion) {
         const anterior = contratos[editIndex];
         contratoData.iFechaCreacion = anterior.iFechaCreacion || new Date().toISOString().split('T')[0];
         contratoData.creadoPor = anterior.creadoPor || etiquetaUsuario;
         contratoData.actualizadoPor = etiquetaUsuario;
+      } else {
+        contratoData.iFechaCreacion = new Date().toISOString().split('T')[0];
+        contratoData.creadoPor = etiquetaUsuario;
+        contratoData.actualizadoPor = etiquetaUsuario;
+      }
+
+      if (supabaseClient) {
+        const { error } = esEdicion
+          ? await supabaseClient
+              .from(TABLA_CONTRATOS_AE)
+              .update(contratoData)
+              .eq('iIdContrato', contratoData.iIdContrato)
+          : await supabaseClient
+              .from(TABLA_CONTRATOS_AE)
+              .insert([contratoData]);
+
+        if (error) {
+          console.error('Error guardando contrato en Supabase:', error.message);
+          mostrarToast('Guardado en caché local; revisa columnas/política de Supabase.');
+        }
+      }
+
+      if (esEdicion) {
         contratos[editIndex] = contratoData;
         document.getElementById('editIndex').value = '-1';
         registrarBitacora(`Actualizó el contrato ${contratoData.iIdContrato}`);
         mostrarToast(`Contrato ${contratoData.iIdContrato} actualizado.`);
       } else {
-        if (!contratoData.iIdContrato || !contratoData.iIdContrato.trim()) {
-          contratoData.iIdContrato = generarNuevoId();
-        }
-        contratoData.iFechaCreacion = new Date().toISOString().split('T')[0];
-        contratoData.creadoPor = etiquetaUsuario;
-        contratoData.actualizadoPor = etiquetaUsuario;
         contratos.push(contratoData);
 
         const inventario = obtenerInventarioBD();
@@ -3573,17 +3588,31 @@ function imprimirSeccion(idElemento) {
       actualizarVistaPrevia();
     }
 
-    function cambiarEstatusRapidoContrato(index, nuevoEstatus) {
+    async function cambiarEstatusRapidoContrato(index, nuevoEstatus) {
       const contratos = obtenerContratosBD();
       if (!contratos[index]) return;
       const usuario = obtenerUsuarioActivo();
+      const actualizadoPor = `${usuario.nombre} (${usuario.rol})`;
+      const folio = contratos[index].iIdContrato;
+
+      if (supabaseClient && folio) {
+        const { error } = await supabaseClient
+          .from(TABLA_CONTRATOS_AE)
+          .update({ iEstatusContrato: nuevoEstatus, actualizadoPor })
+          .eq('iIdContrato', folio);
+
+        if (error) {
+          console.error('Error actualizando estatus en Supabase:', error.message);
+        }
+      }
+
       contratos[index].iEstatusContrato = nuevoEstatus;
-      contratos[index].actualizadoPor = `${usuario.nombre} (${usuario.rol})`;
+      contratos[index].actualizadoPor = actualizadoPor;
       localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(contratos));
-      registrarBitacora(`Cambió estatus de ${contratos[index].iIdContrato} a "${nuevoEstatus}"`);
+      registrarBitacora(`Cambió estatus de ${folio} a "${nuevoEstatus}"`);
       filtrarTabla();
       actualizarDashboard();
-      mostrarToast(`Estatus de ${contratos[index].iIdContrato}: ${nuevoEstatus}`);
+      mostrarToast(`Estatus de ${folio}: ${nuevoEstatus}`);
     }
 
     function cargarTablaContratos(datos = null) {
@@ -3797,10 +3826,22 @@ function imprimirSeccion(idElemento) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function eliminarContratoBD(index) {
+    async function eliminarContratoBD(index) {
       const contratos = obtenerContratosBD();
       const target = contratos[index];
       if (!target) return;
+
+      if (supabaseClient && target.iIdContrato) {
+        const { error } = await supabaseClient
+          .from(TABLA_CONTRATOS_AE)
+          .delete()
+          .eq('iIdContrato', target.iIdContrato);
+
+        if (error) {
+          console.error('Error eliminando contrato en Supabase:', error.message);
+        }
+      }
+
       contratos.splice(index, 1);
       localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(contratos));
       registrarBitacora(`Eliminó el contrato ${target.iIdContrato || ''}`);
