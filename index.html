@@ -2327,7 +2327,25 @@
     const SUPABASE_ANON_KEY = 'ooplaztfjlhgxndroewz';
     const TABLA_CONTRATOS_AE = 'Acabados especiales';
 
-    const supabaseClient = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith('PEGA_AQUI'))
+    <script>
+    const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
+    const SUPABASE_ANON_KEY = 'ooplaztfjlhgxndroewz'; // Reemplaza por tu clave anon/publishable real
+
+    const TABLAS_AE = {
+      usuarios: 'usuarios_ae',
+      contratos: 'contratos_ae',
+      inventario: 'inventario_ae',
+      gastos: 'gastos_ae',
+      costos: 'costos_ae'
+    };
+
+    const supabaseClient = (
+      window.supabase &&
+      SUPABASE_URL &&
+      SUPABASE_ANON_KEY &&
+      !SUPABASE_ANON_KEY.includes('PEGA_AQUI') &&
+      SUPABASE_ANON_KEY !== 'ooplaztfjlhgxndroewz'
+    )
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
 
@@ -2353,6 +2371,440 @@
     ];
 
     let respaldoPendiente = null;
+
+    // ==========================================
+    // HELPERS DE CONVERSIÓN ENTRE APP Y SUPABASE
+    // ==========================================
+    function aNumeroSeguro(val, fallback = 0) {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+      if (val === null || val === undefined || String(val).trim() === '') return fallback;
+      const num = parseFloat(String(val).replace(/[^0-9.-]+/g, ''));
+      return Number.isFinite(num) ? num : fallback;
+    }
+
+    function aEnteroSeguro(val, fallback = 0) {
+      const n = parseInt(String(val ?? '').replace(/[^0-9-]+/g, ''), 10);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function aFechaISO(val) {
+      if (!val) return null;
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+    }
+
+    function usuarioAppASupabase(u) {
+      return {
+        username: String(u.username || '').trim().toLowerCase(),
+        nombre: String(u.nombre || '').trim(),
+        password: String(u.password || ''),
+        rol: String(u.rol || 'Dirección General').trim(),
+        preferencias: u.preferences || u.preferencias || { theme: 'light', density: 'comfortable', accent: '#610808' }
+      };
+    }
+
+    function usuarioSupabaseAApp(row) {
+      return {
+        id: row.id,
+        username: row.username,
+        nombre: row.nombre,
+        password: row.password,
+        rol: row.rol || 'Dirección General',
+        preferences: row.preferencias || { theme: 'light', density: 'comfortable', accent: '#610808' }
+      };
+    }
+
+    function contratoAppASupabase(c, usuarioEtiqueta = 'Dirección General') {
+      const folio = String(c.iIdContrato || c.folio || c.idContrato || '').trim();
+      const piezas = aEnteroSeguro(c.iPiezas ?? c.piezas ?? c.ipz ?? c.iPz ?? 0, 0);
+      const precioVenta = aNumeroSeguro(c.iValorTotal ?? c.precio_venta ?? c.precioVenta ?? 0, 0);
+      const anticipo = aNumeroSeguro(c.iAnticipo ?? c.anticipo ?? 0, 0);
+      const creadoPor = c.creadoPor || c.creado_por || usuarioEtiqueta;
+      const actualizadoPor = c.actualizadoPor || c.actualizado_por || usuarioEtiqueta;
+
+      return {
+        folio,
+        cliente: String(c.iCliente || c.cliente || 'Sin nombre').trim(),
+        producto: String(c.iConcepto || c.producto || 'Sin concepto').trim(),
+        piezas,
+        fecha_creacion: aFechaISO(c.iFechaCreacion || c.fecha_creacion) || new Date().toISOString().slice(0, 10),
+        fecha_instalacion: aFechaISO(c.iFechaInstalacion || c.fecha_instalacion),
+        estatus: String(c.iEstatusContrato || c.estatus || 'Activo').trim(),
+        precio_venta: precioVenta,
+        anticipo,
+        creado_por: creadoPor,
+        actualizado_por: actualizadoPor,
+        datos: {
+          ...c,
+          iIdContrato: folio,
+          iEstatusContrato: String(c.iEstatusContrato || c.estatus || 'Activo').trim(),
+          iCliente: String(c.iCliente || c.cliente || 'Sin nombre').trim(),
+          iConcepto: String(c.iConcepto || c.producto || 'Sin concepto').trim(),
+          iPiezas: String(piezas),
+          iValorTotal: String(precioVenta),
+          iAnticipo: String(anticipo),
+          creadoPor,
+          actualizadoPor
+        },
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    function contratoSupabaseAApp(row) {
+      const extra = (row.datos && typeof row.datos === 'object') ? row.datos : {};
+      const folio = row.folio || extra.iIdContrato || '';
+      const cliente = row.cliente ?? extra.iCliente ?? 'Sin nombre';
+      const producto = row.producto ?? extra.iConcepto ?? 'Sin concepto';
+      const piezas = row.piezas ?? extra.iPiezas ?? 0;
+      const fechaCreacion = row.fecha_creacion || extra.iFechaCreacion || '';
+      const fechaInstalacion = row.fecha_instalacion || extra.iFechaInstalacion || '';
+      const estatus = row.estatus || extra.iEstatusContrato || 'Activo';
+      const precioVenta = row.precio_venta ?? extra.iValorTotal ?? 0;
+      const anticipo = row.anticipo ?? extra.iAnticipo ?? 0;
+      const creadoPor = row.creado_por || extra.creadoPor || 'Dirección General';
+      const actualizadoPor = row.actualizado_por || extra.actualizadoPor || creadoPor;
+
+      return {
+        ...extra,
+        iIdContrato: folio,
+        folio,
+        iCliente: cliente,
+        cliente,
+        iConcepto: producto,
+        producto,
+        iPiezas: String(piezas),
+        piezas: aEnteroSeguro(piezas, 0),
+        iFechaCreacion: fechaCreacion,
+        fecha_creacion: fechaCreacion,
+        iFechaInstalacion: fechaInstalacion,
+        fecha_instalacion: fechaInstalacion,
+        iEstatusContrato: estatus,
+        estatus,
+        iValorTotal: String(precioVenta),
+        precio_venta: aNumeroSeguro(precioVenta, 0),
+        iAnticipo: String(anticipo),
+        anticipo: aNumeroSeguro(anticipo, 0),
+        creadoPor,
+        creado_por: creadoPor,
+        actualizadoPor,
+        actualizado_por: actualizadoPor
+      };
+    }
+
+    function inventarioAppASupabase(item, usuarioEtiqueta = 'Dirección General') {
+      const row = {
+        folio_contrato: String(item.folio_contrato || item.idContrato || '').trim(),
+        cliente: String(item.cliente || 'Sin cliente').trim(),
+        producto: String(item.producto || 'Sin producto').trim(),
+        pz_totales: aEnteroSeguro(item.pz_totales ?? item.pzTotales ?? 0, 0),
+        pz_fabricadas: aEnteroSeguro(item.pz_fabricadas ?? item.pzFabricadas ?? 0, 0),
+        fecha_fabricacion: aFechaISO(item.fecha_fabricacion || item.fechaFabricacion),
+        fecha_finalizacion: aFechaISO(item.fecha_finalizacion || item.fechaFinalizacion),
+        estatus: String(item.estatus || 'Pendiente').trim(),
+        registrado_por: item.registrado_por || item.registradoPor || usuarioEtiqueta,
+        updated_at: new Date().toISOString()
+      };
+      if (item.id) row.id = item.id;
+      return row;
+    }
+
+    function inventarioSupabaseAApp(row) {
+      return {
+        id: row.id,
+        folio_contrato: row.folio_contrato,
+        idContrato: row.folio_contrato,
+        cliente: row.cliente || 'Sin cliente',
+        producto: row.producto || 'Sin producto',
+        pz_totales: aEnteroSeguro(row.pz_totales, 0),
+        pzTotales: aEnteroSeguro(row.pz_totales, 0),
+        pz_fabricadas: aEnteroSeguro(row.pz_fabricadas, 0),
+        pzFabricadas: aEnteroSeguro(row.pz_fabricadas, 0),
+        fecha_fabricacion: row.fecha_fabricacion || '',
+        fechaFabricacion: row.fecha_fabricacion || '',
+        fecha_finalizacion: row.fecha_finalizacion || '',
+        fechaFinalizacion: row.fecha_finalizacion || '',
+        estatus: row.estatus || 'Pendiente',
+        registrado_por: row.registrado_por || 'Dirección General'
+      };
+    }
+
+    function gastoAppASupabase(g, usuarioEtiqueta = 'Dirección General') {
+      const folio = String(g.folio_contrato || g.idContrato || '').trim();
+      const row = {
+        fecha: aFechaISO(g.fecha) || new Date().toISOString().slice(0, 10),
+        tipo_imputacion: folio ? 'contrato' : (g.tipo_imputacion || g.tipoImputacion || 'general'),
+        folio_contrato: folio || null,
+        categoria: String(g.categoria || '').trim(),
+        concepto: String(g.concepto || '').trim(),
+        metodo_pago: String(g.metodo_pago || g.metodoPago || 'Efectivo').trim(),
+        monto: aNumeroSeguro(g.monto, 0),
+        registrado_por: g.registrado_por || g.registradoPor || usuarioEtiqueta
+      };
+      if (g.id) row.id = g.id;
+      return row;
+    }
+
+    function gastoSupabaseAApp(row) {
+      const folio = row.folio_contrato || '';
+      const tipoImp = folio ? 'contrato' : (row.tipo_imputacion || 'general');
+      return {
+        id: row.id,
+        fecha: row.fecha || '',
+        tipo_imputacion: tipoImp,
+        tipoImputacion: tipoImp,
+        folio_contrato: folio,
+        idContrato: folio,
+        categoria: row.categoria || '',
+        concepto: row.concepto || '',
+        metodo_pago: row.metodo_pago || 'Efectivo',
+        metodoPago: row.metodo_pago || 'Efectivo',
+        monto: aNumeroSeguro(row.monto, 0),
+        registrado_por: row.registrado_por || 'Dirección General',
+        registradoPor: row.registrado_por || 'Dirección General'
+      };
+    }
+
+    function costoAppASupabase(item, usuarioEtiqueta = 'Dirección General') {
+      const precioVenta = aNumeroSeguro(item.precio_venta ?? item.precioVenta ?? 0, 0);
+      const tableros = aNumeroSeguro(item.tableros, 0);
+      const herrajes = aNumeroSeguro(item.herrajes, 0);
+      const maquilaArmado = aNumeroSeguro(item.maquila_armado ?? item.maquilaArmado, 0);
+      const piedras = aNumeroSeguro(item.piedras, 0);
+      const maquilaPiedra = aNumeroSeguro(item.maquila_piedra ?? item.maquilaPiedra, 0);
+      const chapeo = aNumeroSeguro(item.chapeo, 0);
+      const corte = aNumeroSeguro(item.corte, 0);
+      const manoObra = aNumeroSeguro(item.mano_obra ?? item.manoObra, 0);
+      const gastosExtras = aNumeroSeguro(item.gastos_extras ?? item.gastosExtras, 0);
+      const costoTotal = tableros + herrajes + maquilaArmado + piedras + maquilaPiedra + chapeo + corte + manoObra + gastosExtras;
+      const utilidad = precioVenta - costoTotal;
+
+      const row = {
+        folio_contrato: String(item.folio_contrato || item.idContrato || '').trim(),
+        cliente: String(item.cliente || '-').trim(),
+        producto: String(item.producto || '-').trim(),
+        precio_venta: precioVenta,
+        tableros,
+        herrajes,
+        maquila_armado: maquilaArmado,
+        piedras,
+        maquila_piedra: maquilaPiedra,
+        chapeo,
+        corte,
+        mano_obra: manoObra,
+        gastos_extras: gastosExtras,
+        costo_total: costoTotal,
+        utilidad,
+        notas: String(item.notas || ''),
+        registrado_por: item.registrado_por || item.registradoPor || usuarioEtiqueta,
+        updated_at: new Date().toISOString()
+      };
+      if (item.id) row.id = item.id;
+      return row;
+    }
+
+    function costoSupabaseAApp(row) {
+      const precioVenta = aNumeroSeguro(row.precio_venta, 0);
+      const tableros = aNumeroSeguro(row.tableros, 0);
+      const herrajes = aNumeroSeguro(row.herrajes, 0);
+      const maquilaArmado = aNumeroSeguro(row.maquila_armado, 0);
+      const piedras = aNumeroSeguro(row.piedras, 0);
+      const maquilaPiedra = aNumeroSeguro(row.maquila_piedra, 0);
+      const chapeo = aNumeroSeguro(row.chapeo, 0);
+      const corte = aNumeroSeguro(row.corte, 0);
+      const manoObra = aNumeroSeguro(row.mano_obra, 0);
+      const gastosExtras = aNumeroSeguro(row.gastos_extras, 0);
+      const costoTotal = row.costo_total !== undefined ? aNumeroSeguro(row.costo_total, 0) : (
+        tableros + herrajes + maquilaArmado + piedras + maquilaPiedra + chapeo + corte + manoObra + gastosExtras
+      );
+      const utilidad = row.utilidad !== undefined ? aNumeroSeguro(row.utilidad, 0) : (precioVenta - costoTotal);
+
+      return {
+        id: row.id,
+        folio_contrato: row.folio_contrato,
+        idContrato: row.folio_contrato,
+        cliente: row.cliente || '-',
+        producto: row.producto || '-',
+        precio_venta: precioVenta,
+        precioVenta,
+        tableros,
+        herrajes,
+        maquila_armado: maquilaArmado,
+        maquilaArmado,
+        piedras,
+        maquila_piedra: maquilaPiedra,
+        maquilaPiedra,
+        chapeo,
+        corte,
+        mano_obra: manoObra,
+        manoObra,
+        gastos_extras: gastosExtras,
+        gastosExtras,
+        costo_total: costoTotal,
+        costoTotal,
+        utilidad,
+        notas: row.notas || '',
+        registrado_por: row.registrado_por || 'Dirección General',
+        registradoPor: row.registrado_por || 'Dirección General'
+      };
+    }
+
+    async function upsertUsuarioRemoto(usuario) {
+      if (!supabaseClient || !usuario?.username) return;
+      const payload = usuarioAppASupabase(usuario);
+      const { error } = await supabaseClient
+        .from(TABLAS_AE.usuarios)
+        .upsert(payload, { onConflict: 'username' });
+      if (error) console.error('Error sincronizando usuario en Supabase:', error.message);
+    }
+
+    async function eliminarUsuarioRemoto(username) {
+      if (!supabaseClient || !username) return;
+      const { error } = await supabaseClient
+        .from(TABLAS_AE.usuarios)
+        .delete()
+        .eq('username', String(username).trim().toLowerCase());
+      if (error) console.error('Error eliminando usuario en Supabase:', error.message);
+    }
+
+    async function guardarInventarioRemoto(item) {
+      if (!supabaseClient || !item?.idContrato) return null;
+      const payload = inventarioAppASupabase(item);
+      const { data: existentes } = await supabaseClient
+        .from(TABLAS_AE.inventario)
+        .select('id')
+        .eq('folio_contrato', payload.folio_contrato)
+        .limit(1);
+
+      if (existentes && existentes.length > 0 && !payload.id) {
+        payload.id = existentes[0].id;
+      }
+
+      const { data, error } = await supabaseClient
+        .from(TABLAS_AE.inventario)
+        .upsert(payload)
+        .select();
+
+      if (error) {
+        console.error('Error guardando inventario en Supabase:', error.message);
+        return null;
+      }
+      return data?.[0] ? inventarioSupabaseAApp(data[0]) : null;
+    }
+
+    async function eliminarInventarioRemoto(item) {
+      if (!supabaseClient || !item) return;
+      if (item.id) {
+        await supabaseClient.from(TABLAS_AE.inventario).delete().eq('id', item.id);
+      } else if (item.idContrato) {
+        await supabaseClient.from(TABLAS_AE.inventario).delete().eq('folio_contrato', item.idContrato);
+      }
+    }
+
+    async function guardarGastoRemoto(gasto) {
+      if (!supabaseClient) return null;
+      const payload = gastoAppASupabase(gasto);
+      const { data, error } = await supabaseClient
+        .from(TABLAS_AE.gastos)
+        .upsert(payload)
+        .select();
+
+      if (error) {
+        console.error('Error guardando gasto en Supabase:', error.message);
+        return null;
+      }
+      return data?.[0] ? gastoSupabaseAApp(data[0]) : null;
+    }
+
+    async function eliminarGastoRemoto(gasto) {
+      if (!supabaseClient || !gasto?.id) return;
+      const { error } = await supabaseClient
+        .from(TABLAS_AE.gastos)
+        .delete()
+        .eq('id', gasto.id);
+      if (error) console.error('Error eliminando gasto en Supabase:', error.message);
+    }
+
+    async function guardarCostoRemoto(costo) {
+      if (!supabaseClient || !costo?.idContrato) return null;
+      const payload = costoAppASupabase(costo);
+      const { data: existentes } = await supabaseClient
+        .from(TABLAS_AE.costos)
+        .select('id')
+        .eq('folio_contrato', payload.folio_contrato)
+        .limit(1);
+
+      if (existentes && existentes.length > 0 && !payload.id) {
+        payload.id = existentes[0].id;
+      }
+
+      const { data, error } = await supabaseClient
+        .from(TABLAS_AE.costos)
+        .upsert(payload)
+        .select();
+
+      if (error) {
+        console.error('Error guardando costo en Supabase:', error.message);
+        return null;
+      }
+      return data?.[0] ? costoSupabaseAApp(data[0]) : null;
+    }
+
+    async function eliminarCostoRemoto(costo) {
+      if (!supabaseClient || !costo) return;
+      if (costo.id) {
+        await supabaseClient.from(TABLAS_AE.costos).delete().eq('id', costo.id);
+      } else if (costo.idContrato) {
+        await supabaseClient.from(TABLAS_AE.costos).delete().eq('folio_contrato', costo.idContrato);
+      }
+    }
+
+    async function sincronizarTodoDesdeSupabase() {
+      if (!supabaseClient) return false;
+
+      const [resUsr, resCtr, resInv, resGas, resCos] = await Promise.all([
+        supabaseClient.from(TABLAS_AE.usuarios).select('*'),
+        supabaseClient.from(TABLAS_AE.contratos).select('*').order('updated_at', { ascending: false }),
+        supabaseClient.from(TABLAS_AE.inventario).select('*').order('created_at', { ascending: false }),
+        supabaseClient.from(TABLAS_AE.gastos).select('*').order('fecha', { ascending: false }),
+        supabaseClient.from(TABLAS_AE.costos).select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (!resUsr.error && Array.isArray(resUsr.data) && resUsr.data.length > 0) {
+        guardarUsuariosBD(resUsr.data.map(usuarioSupabaseAApp));
+      }
+
+      if (!resCtr.error && Array.isArray(resCtr.data)) {
+        const contratosApp = resCtr.data.map(contratoSupabaseAApp);
+        if (contratosApp.length > 0) {
+          localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(contratosApp));
+        }
+      }
+
+      if (!resInv.error && Array.isArray(resInv.data)) {
+        const invApp = resInv.data.map(inventarioSupabaseAApp);
+        if (invApp.length > 0) {
+          localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(invApp));
+        }
+      }
+
+      if (!resGas.error && Array.isArray(resGas.data)) {
+        const gasApp = resGas.data.map(gastoSupabaseAApp);
+        if (gasApp.length > 0) {
+          localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify(gasApp));
+        }
+      }
+
+      if (!resCos.error && Array.isArray(resCos.data)) {
+        const cosApp = resCos.data.map(costoSupabaseAApp);
+        if (cosApp.length > 0) {
+          guardarListaCostos(cosApp);
+        }
+      }
+
+      return true;
+    }
 
     function inyectarLogosAE() {
       document.querySelectorAll(".ae-logo-slot").forEach(slot => {
@@ -2513,7 +2965,7 @@
       if (lblHex) lblHex.textContent = accent.toUpperCase();
     }
 
-    function aplicarYGuardarPreferenciasUsuario() {
+    async function aplicarYGuardarPreferenciasUsuario() {
       const selTema = document.getElementById('prefTema');
       const selDens = document.getElementById('prefDensidad');
       const inpAcc = document.getElementById('prefAcento');
@@ -2533,6 +2985,7 @@
         usuarios[idx].preferences = prefs;
         guardarUsuariosBD(usuarios);
         aplicarPreferenciasUsuario(usuarios[idx]);
+        await upsertUsuarioRemoto(usuarios[idx]);
       } else {
         aplicarPreferenciasUsuario({ preferences: prefs });
       }
@@ -2610,7 +3063,7 @@
       mostrarToast(`Sesión iniciada como ${match.nombre}.`);
     }
 
-    function crearCuentaUsuario(event) {
+    async function crearCuentaUsuario(event) {
       event.preventDefault();
       const nombre = document.getElementById('regNombreCompleto').value.trim();
       const username = document.getElementById('regUsername').value.trim().toLowerCase();
@@ -2639,6 +3092,7 @@
 
       usuarios.push(nuevoUsuario);
       guardarUsuariosBD(usuarios);
+      await upsertUsuarioRemoto(nuevoUsuario);
       establecerUsuarioActivo(nuevoUsuario.username);
       registrarBitacora(`Creó la cuenta @${nuevoUsuario.username} con rol ${nuevoUsuario.rol}`);
       document.getElementById('formCrearCuenta').reset();
@@ -2703,7 +3157,7 @@
       if (p) p.value = u.password || '';
     }
 
-    function guardarPerfilUsuario(event) {
+    async function guardarPerfilUsuario(event) {
       event.preventDefault();
       const nombre = document.getElementById('perfilNombre').value.trim();
       const rol = document.getElementById('perfilRol').value;
@@ -2721,6 +3175,7 @@
         usuarios[idx].rol = rol;
         usuarios[idx].password = password;
         guardarUsuariosBD(usuarios);
+        await upsertUsuarioRemoto(usuarios[idx]);
         establecerUsuarioActivo(usuarios[idx].username);
         registrarBitacora(`Actualizó su perfil (Nombre: ${nombre}, Rol: ${rol})`);
         mostrarToast('Perfil actualizado correctamente.');
@@ -2751,11 +3206,12 @@
       }).join('');
     }
 
-    function eliminarUsuarioRegistrado(username) {
+    async function eliminarUsuarioRegistrado(username) {
       const usuarios = obtenerUsuariosBD();
       const filtrados = usuarios.filter(u => u.username !== username);
       if (filtrados.length === usuarios.length) return;
       guardarUsuariosBD(filtrados);
+      await eliminarUsuarioRemoto(username);
       registrarBitacora(`Eliminó la cuenta de usuario @${username}`);
       renderizarTablaUsuariosRegistrados();
       renderizarTarjetasAccesoRapido();
@@ -2859,7 +3315,7 @@
       }
     }
 
-    function guardarGasto(event) {
+    async function guardarGasto(event) {
       event.preventDefault();
       const editIdxRaw = document.getElementById('gastoEditIndex')?.value;
       const editIdx = editIdxRaw !== '' ? parseInt(editIdxRaw, 10) : -1;
@@ -2873,7 +3329,9 @@
       const usuario = obtenerUsuarioActivo();
 
       const lista = obtenerGastosBD();
+      const previo = (editIdx >= 0 && editIdx < lista.length) ? lista[editIdx] : null;
       const registro = {
+        ...(previo?.id ? { id: previo.id } : {}),
         fecha,
         tipoImputacion: idContrato ? 'contrato' : tipoImputacion,
         idContrato,
@@ -2884,12 +3342,15 @@
         registradoPor: `${usuario.nombre} (${usuario.rol})`
       };
 
+      const guardadoRemoto = await guardarGastoRemoto(registro);
+      const finalRegistro = guardadoRemoto || registro;
+
       if (editIdx >= 0 && editIdx < lista.length) {
-        lista[editIdx] = registro;
+        lista[editIdx] = finalRegistro;
         registrarBitacora(`Actualizó gasto "${concepto}" (${formatoMoneda(monto)})`);
         mostrarToast('Gasto actualizado.');
       } else {
-        lista.push(registro);
+        lista.push(finalRegistro);
         registrarBitacora(`Registró gasto "${concepto}" (${formatoMoneda(monto)})`);
         mostrarToast('Gasto registrado.');
       }
@@ -2922,10 +3383,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function eliminarGasto(index) {
+    async function eliminarGasto(index) {
       const lista = obtenerGastosBD();
       const removed = lista[index];
       if (!removed) return;
+      await eliminarGastoRemoto(removed);
       lista.splice(index, 1);
       guardarGastosBD(lista);
       registrarBitacora(`Eliminó gasto "${removed.concepto || ''}"`);
@@ -3022,8 +3484,9 @@
       if (!supabaseClient) return localLista;
 
       const { data, error } = await supabaseClient
-        .from(TABLA_CONTRATOS_AE)
-        .select('*');
+        .from(TABLAS_AE.contratos)
+        .select('*')
+        .order('updated_at', { ascending: false });
 
       if (error) {
         console.error('Error leyendo contratos desde Supabase:', error.message);
@@ -3031,8 +3494,9 @@
       }
 
       if (Array.isArray(data) && data.length > 0) {
-        localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(data));
-        return data;
+        const convertidos = data.map(contratoSupabaseAApp);
+        localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(convertidos));
+        return convertidos;
       }
 
       return localLista;
@@ -3194,7 +3658,7 @@
         registrarBitacora('Inicializó el sistema con datos de respaldo operativos');
       }
 
-      await obtenerContratosRemotos();
+      await sincronizarTodoDesdeSupabase();
 
       const usuarioActivo = obtenerUsuarioActivo();
       aplicarPreferenciasUsuario(usuarioActivo);
@@ -3249,7 +3713,7 @@
 
       const tabLower = tabId.toLowerCase();
       if (tabLower === 'dashboard') {
-        await obtenerContratosRemotos();
+        await sincronizarTodoDesdeSupabase();
         actualizarDashboard();
       } else if (tabLower === 'contrato') {
         inyectarLogosAE();
@@ -3265,21 +3729,26 @@
         cargarTablaContratos();
         renderizarFiltrosGuardados();
       } else if (tabLower === 'fabrica') {
-        await obtenerContratosRemotos();
+        await sincronizarTodoDesdeSupabase();
         cargarTablaFabrica();
       } else if (tabLower === 'gastos') {
+        await sincronizarTodoDesdeSupabase();
         poblarSelectoresProyectosGastos();
         mostrarGastos();
       } else if (tabLower === 'inventario') {
+        await sincronizarTodoDesdeSupabase();
         inicializarSelectContratos();
         cargarTablaInventario();
       } else if (tabLower === 'costos') {
+        await sincronizarTodoDesdeSupabase();
         actualizarSelectoresContratosCostos();
         renderizarTablaCostos();
       } else if (tabLower === 'usuario') {
+        await sincronizarTodoDesdeSupabase();
         actualizarBarraUsuario();
         renderizarTarjetasAccesoRapido();
       } else if (tabLower === 'configuracion') {
+        await sincronizarTodoDesdeSupabase();
         cargarFormularioPerfilUsuario();
         renderizarTablaUsuariosRegistrados();
       }
@@ -3291,7 +3760,7 @@
       let maxNum = 3;
 
       contratos.forEach(c => {
-        const rawId = String(c.iIdContrato || '').trim();
+        const rawId = String(c.iIdContrato || c.folio || '').trim();
         const match = /(\d+)$/.exec(rawId);
         if (match) {
           const n = parseInt(match[1], 10);
@@ -3528,18 +3997,14 @@
       }
 
       if (supabaseClient) {
-        const { error } = esEdicion
-          ? await supabaseClient
-              .from(TABLA_CONTRATOS_AE)
-              .update(contratoData)
-              .eq('iIdContrato', contratoData.iIdContrato)
-          : await supabaseClient
-              .from(TABLA_CONTRATOS_AE)
-              .insert([contratoData]);
+        const payloadSupabase = contratoAppASupabase(contratoData, etiquetaUsuario);
+        const { error } = await supabaseClient
+          .from(TABLAS_AE.contratos)
+          .upsert(payloadSupabase, { onConflict: 'folio' });
 
         if (error) {
           console.error('Error guardando contrato en Supabase:', error.message);
-          mostrarToast('Guardado en caché local; revisa columnas/política de Supabase.');
+          mostrarToast(`Guardado local; error Supabase: ${error.message}`);
         }
       }
 
@@ -3553,7 +4018,7 @@
 
         const inventario = obtenerInventarioBD();
         if (!inventario.some(inv => inv.idContrato === contratoData.iIdContrato)) {
-          inventario.push({
+          const nuevoInv = {
             idContrato: contratoData.iIdContrato,
             cliente: contratoData.iCliente || 'Sin cliente',
             producto: contratoData.iConcepto || 'Sin producto',
@@ -3562,8 +4027,10 @@
             fechaFabricacion: contratoData.iFechaCreacion,
             fechaFinalizacion: contratoData.iFechaInstalacion || '',
             estatus: 'Pendiente'
-          });
+          };
+          inventario.push(nuevoInv);
           localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(inventario));
+          await guardarInventarioRemoto(nuevoInv);
         }
 
         registrarBitacora(`Registró el contrato ${contratoData.iIdContrato} (${contratoData.iCliente || 'Cliente'})`);
@@ -3593,21 +4060,23 @@
       if (!contratos[index]) return;
       const usuario = obtenerUsuarioActivo();
       const actualizadoPor = `${usuario.nombre} (${usuario.rol})`;
-      const folio = contratos[index].iIdContrato;
+      const folio = contratos[index].iIdContrato || contratos[index].folio;
+
+      contratos[index].iEstatusContrato = nuevoEstatus;
+      contratos[index].estatus = nuevoEstatus;
+      contratos[index].actualizadoPor = actualizadoPor;
 
       if (supabaseClient && folio) {
+        const payloadSupabase = contratoAppASupabase(contratos[index], actualizadoPor);
         const { error } = await supabaseClient
-          .from(TABLA_CONTRATOS_AE)
-          .update({ iEstatusContrato: nuevoEstatus, actualizadoPor })
-          .eq('iIdContrato', folio);
+          .from(TABLAS_AE.contratos)
+          .upsert(payloadSupabase, { onConflict: 'folio' });
 
         if (error) {
           console.error('Error actualizando estatus en Supabase:', error.message);
         }
       }
 
-      contratos[index].iEstatusContrato = nuevoEstatus;
-      contratos[index].actualizadoPor = actualizadoPor;
       localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(contratos));
       registrarBitacora(`Cambió estatus de ${folio} a "${nuevoEstatus}"`);
       filtrarTabla();
@@ -3633,16 +4102,16 @@
         const realIndex = todos.findIndex(item => item.iIdContrato === c.iIdContrato && item.iCliente === c.iCliente);
         const idxSafe = realIndex >= 0 ? realIndex : 0;
 
-        const idContrato = c.iIdContrato || '---';
-        const cliente = c.iCliente || 'Sin nombre';
-        const producto = c.iConcepto || 'Sin concepto';
-        const pz = c.iPiezas || c.ipz || c.iPz || '0';
-        const fechaCreacion = c.iFechaCreacion || '---';
-        const estatusActual = c.iEstatusContrato || 'Activo';
-        const precioVenta = limpiarNumero(c.iValorTotal);
-        const anticipo = limpiarNumero(c.iAnticipo);
+        const idContrato = c.iIdContrato || c.folio || '---';
+        const cliente = c.iCliente || c.cliente || 'Sin nombre';
+        const producto = c.iConcepto || c.producto || 'Sin concepto';
+        const pz = c.iPiezas || c.piezas || c.ipz || c.iPz || '0';
+        const fechaCreacion = c.iFechaCreacion || c.fecha_creacion || '---';
+        const estatusActual = c.iEstatusContrato || c.estatus || 'Activo';
+        const precioVenta = limpiarNumero(c.iValorTotal ?? c.precio_venta);
+        const anticipo = limpiarNumero(c.iAnticipo ?? c.anticipo);
         const restante = precioVenta - anticipo;
-        const trazabilidad = c.creadoPor || 'Dirección General';
+        const trazabilidad = c.creadoPor || c.creado_por || 'Dirección General';
 
         const selectHtml = `
           <select onchange="cambiarEstatusRapidoContrato(${idxSafe}, this.value)" style="padding: 4px 8px; font-size: 0.78rem; border-radius: 6px;">
@@ -3795,13 +4264,12 @@
       const csvContenido = '\uFEFF' + csv.join('\n');
       const blob = new Blob([csvContenido], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
-      const fechaHoy = new Date().toISOString().slice(0, 10);
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = `Tiempos_Entrega_${fechaHoy}.csv`;
-      document.body.appendChild(enlace);
-      enlace.click();
-      document.body.removeChild(enlace);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Tiempos_Entrega_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
       registrarBitacora('Exportó tabla de contratos a CSV');
     }
@@ -3830,12 +4298,13 @@
       const contratos = obtenerContratosBD();
       const target = contratos[index];
       if (!target) return;
+      const folio = target.iIdContrato || target.folio;
 
-      if (supabaseClient && target.iIdContrato) {
+      if (supabaseClient && folio) {
         const { error } = await supabaseClient
-          .from(TABLA_CONTRATOS_AE)
+          .from(TABLAS_AE.contratos)
           .delete()
-          .eq('iIdContrato', target.iIdContrato);
+          .eq('folio', folio);
 
         if (error) {
           console.error('Error eliminando contrato en Supabase:', error.message);
@@ -3844,7 +4313,7 @@
 
       contratos.splice(index, 1);
       localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(contratos));
-      registrarBitacora(`Eliminó el contrato ${target.iIdContrato || ''}`);
+      registrarBitacora(`Eliminó el contrato ${folio || ''}`);
       filtrarTabla();
       cargarTablaFabrica();
       actualizarDashboard();
@@ -3861,9 +4330,9 @@
       const contratos = obtenerContratosBD();
       select.innerHTML = '<option value="">-- Seleccione un contrato --</option>';
       contratos.forEach(c => {
-        const id = c.iIdContrato || 'S/N';
-        const cliente = c.iCliente || 'Sin cliente';
-        const producto = c.iConcepto || 'Sin producto';
+        const id = c.iIdContrato || c.folio || 'S/N';
+        const cliente = c.iCliente || c.cliente || 'Sin cliente';
+        const producto = c.iConcepto || c.producto || 'Sin producto';
         select.innerHTML += `<option value="${escaparHTMLCostos(id)}">${escaparHTMLCostos(id)} - ${escaparHTMLCostos(cliente)} (${escaparHTMLCostos(producto)})</option>`;
       });
     }
@@ -3872,7 +4341,7 @@
       const idSel = document.getElementById('invSelectContrato')?.value;
       if (!idSel) return;
       const inv = obtenerInventarioBD().find(i => i.idContrato === idSel);
-      const ctr = obtenerContratosBD().find(c => c.iIdContrato === idSel);
+      const ctr = obtenerContratosBD().find(c => (c.iIdContrato || c.folio) === idSel);
       if (inv) {
         document.getElementById('invPiezasFabricadas').value = inv.pzFabricadas || 0;
         if (inv.fechaFabricacion) document.getElementById('invFechaFabricacion').value = inv.fechaFabricacion;
@@ -3883,7 +4352,7 @@
       }
     }
 
-    function guardarAvanceInventario(event) {
+    async function guardarAvanceInventario(event) {
       event.preventDefault();
       const editIdx = parseInt(document.getElementById('invEditIndex').value || '-1', 10);
       const idContrato = document.getElementById('invSelectContrato').value;
@@ -3893,17 +4362,22 @@
       const estatus = document.getElementById('invEstatus').value;
 
       const contratos = obtenerContratosBD();
-      const ctr = contratos.find(c => c.iIdContrato === idContrato);
+      const ctr = contratos.find(c => (c.iIdContrato || c.folio) === idContrato);
       const inventario = obtenerInventarioBD();
 
       const pzTotales = ctr
-        ? (parseInt(ctr.iPiezas || 0, 10) || 0)
+        ? (parseInt(ctr.iPiezas || ctr.piezas || 0, 10) || 0)
         : (inventario.find(i => i.idContrato === idContrato)?.pzTotales || pzFab);
 
+      const existentePrevio = (editIdx >= 0 && editIdx < inventario.length)
+        ? inventario[editIdx]
+        : inventario.find(i => i.idContrato === idContrato);
+
       const registro = {
+        ...(existentePrevio?.id ? { id: existentePrevio.id } : {}),
         idContrato,
-        cliente: ctr ? (ctr.iCliente || 'Sin cliente') : (inventario[editIdx]?.cliente || 'Sin cliente'),
-        producto: ctr ? (ctr.iConcepto || 'Sin producto') : (inventario[editIdx]?.producto || 'Sin producto'),
+        cliente: ctr ? (ctr.iCliente || ctr.cliente || 'Sin cliente') : (existentePrevio?.cliente || 'Sin cliente'),
+        producto: ctr ? (ctr.iConcepto || ctr.producto || 'Sin producto') : (existentePrevio?.producto || 'Sin producto'),
         pzTotales,
         pzFabricadas: pzFab,
         fechaFabricacion: fechaFab,
@@ -3911,13 +4385,16 @@
         estatus
       };
 
+      const guardadoRemoto = await guardarInventarioRemoto(registro);
+      const registroFinal = guardadoRemoto || registro;
+
       const existingIdx = inventario.findIndex(i => i.idContrato === idContrato);
       if (editIdx >= 0 && editIdx < inventario.length) {
-        inventario[editIdx] = registro;
+        inventario[editIdx] = registroFinal;
       } else if (existingIdx >= 0) {
-        inventario[existingIdx] = registro;
+        inventario[existingIdx] = registroFinal;
       } else {
-        inventario.push(registro);
+        inventario.push(registroFinal);
       }
 
       localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(inventario));
@@ -3947,10 +4424,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function eliminarInventario(index) {
+    async function eliminarInventario(index) {
       const inventario = obtenerInventarioBD();
       const removed = inventario[index];
       if (!removed) return;
+      await eliminarInventarioRemoto(removed);
       inventario.splice(index, 1);
       localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(inventario));
       registrarBitacora(`Eliminó registro de inventario para ${removed.idContrato}`);
@@ -4054,18 +4532,18 @@
       }
 
       contratos.forEach(c => {
-        const idContrato = c.iIdContrato || '';
-        const cliente = c.iCliente || 'Sin cliente';
-        const concepto = c.iConcepto || 'Sin concepto';
+        const idContrato = c.iIdContrato || c.folio || '';
+        const cliente = c.iCliente || c.cliente || 'Sin cliente';
+        const concepto = c.iConcepto || c.producto || 'Sin concepto';
         const fechaContrato = c.iFechaCreacion || c.iFechaInstalacion || '---';
-        const pzTotales = parseInt(c.iPiezas || c.ipz || c.iPz || 0, 10) || 0;
+        const pzTotales = parseInt(c.iPiezas || c.piezas || c.ipz || c.iPz || 0, 10) || 0;
 
         const invMatch = inventario.find(i => i.idContrato === idContrato);
         const pzFabricadas = invMatch ? (parseInt(invMatch.pzFabricadas || 0, 10) || 0) : 0;
         const pzFaltantes = Math.max(0, pzTotales - pzFabricadas);
 
-        const precioVenta = limpiarNumero(c.iValorTotal);
-        const anticipo = limpiarNumero(c.iAnticipo);
+        const precioVenta = limpiarNumero(c.iValorTotal ?? c.precio_venta);
+        const anticipo = limpiarNumero(c.iAnticipo ?? c.anticipo);
         const saldoRestante = precioVenta - anticipo;
 
         tbody.innerHTML += `
@@ -4143,7 +4621,7 @@
     }
 
     function extraerPrecioVentaContrato(c) {
-      return limpiarNumero(c.iValorTotal ?? c.valorTotal ?? c.precioVenta ?? 0);
+      return limpiarNumero(c.iValorTotal ?? c.valorTotal ?? c.precioVenta ?? c.precio_venta ?? 0);
     }
 
     function extraerAnticipoContrato(c) {
@@ -4252,7 +4730,7 @@
       }
     }
 
-    function guardarCostos(event) {
+    async function guardarCostos(event) {
       event.preventDefault();
       const editIndex = parseInt(document.getElementById('costosEditIndex')?.value ?? '-1', 10);
       const idContrato = document.getElementById('costosSelectContrato')?.value.trim();
@@ -4269,7 +4747,10 @@
       const utilidad = precioVenta - costoTotal;
       const notas = document.getElementById('costoNotas')?.value.trim() || '';
 
+      const lista = obtenerCostosGuardados();
+      const previo = (editIndex >= 0 && editIndex < lista.length) ? lista[editIndex] : null;
       const registro = {
+        ...(previo?.id ? { id: previo.id } : {}),
         idContrato,
         cliente,
         producto,
@@ -4281,13 +4762,15 @@
         registradoPor: `${usuario.nombre} (${usuario.rol})`
       };
 
-      const lista = obtenerCostosGuardados();
+      const guardadoRemoto = await guardarCostoRemoto(registro);
+      const registroFinal = guardadoRemoto || registro;
+
       if (editIndex >= 0 && editIndex < lista.length) {
-        lista[editIndex] = registro;
+        lista[editIndex] = registroFinal;
         registrarBitacora(`Actualizó costos de ${idContrato} (Total: ${formatoMoneda(costoTotal)})`);
         mostrarToast('Costos actualizados.');
       } else {
-        lista.push(registro);
+        lista.push(registroFinal);
         registrarBitacora(`Registró costos en ${idContrato} (Total: ${formatoMoneda(costoTotal)}, Utilidad: ${formatoMoneda(utilidad)})`);
         mostrarToast('Costos guardados.');
       }
@@ -4331,10 +4814,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function eliminarCostos(index) {
+    async function eliminarCostos(index) {
       const lista = obtenerCostosGuardados();
       const removed = lista[index];
       if (!removed) return;
+      await eliminarCostoRemoto(removed);
       lista.splice(index, 1);
       guardarListaCostos(lista);
       registrarBitacora(`Eliminó registro de costos de ${removed.idContrato}`);
@@ -4499,7 +4983,7 @@
       }
 
       cont.innerHTML = contratos.map(c => {
-        const id = c.iIdContrato || '';
+        const id = c.iIdContrato || c.folio || '';
         const monto = limpiarNumero(c.iValorTotal);
         const gastosCtr = gastos
           .filter(g => g.tipoImputacion !== 'general' && g.idContrato === id)
@@ -4555,7 +5039,7 @@
     }
 
     function parsearCSVLineas(texto) {
-      const lineas = texto.split(/\r?\n/).filter(l => l.trim().length > 0);
+      const lineas = texto.split(/\r?\n/).filter(l => l.trim());
       if (lineas.length < 2) return [];
       const separar = (linea) => {
         const out = [];
@@ -4660,7 +5144,7 @@
       reader.readAsText(file, 'UTF-8');
     }
 
-    function confirmarRestauracionRespaldo() {
+    async function confirmarRestauracionRespaldo() {
       if (!respaldoPendiente) return;
 
       if (respaldoPendiente.tipo === 'json') {
@@ -4670,6 +5154,16 @@
         localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify(d.gastos));
         localStorage.setItem(STORAGE_KEY_COSTOS, JSON.stringify(d.costos));
         localStorage.setItem(STORAGE_KEY_USUARIOS, JSON.stringify(d.usuarios));
+
+        if (supabaseClient) {
+          for (const u of d.usuarios) await upsertUsuarioRemoto(u);
+          for (const c of d.contratos) {
+            await supabaseClient.from(TABLAS_AE.contratos).upsert(contratoAppASupabase(c), { onConflict: 'folio' });
+          }
+          for (const inv of d.inventario) await guardarInventarioRemoto(inv);
+          for (const g of d.gastos) await guardarGastoRemoto(g);
+          for (const k of d.costos) await guardarCostoRemoto(k);
+        }
         registrarBitacora('Restauró respaldo completo desde archivo JSON');
       } else if (respaldoPendiente.tipo === 'csv_gastos') {
         const actuales = obtenerGastosBD();
@@ -4684,6 +5178,7 @@
           registradoPor: r.registro || obtenerUsuarioActivo().nombre
         }));
         localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify([...actuales, ...importados]));
+        for (const g of importados) await guardarGastoRemoto(g);
         registrarBitacora(`Importó ${importados.length} gastos desde CSV`);
       } else if (respaldoPendiente.tipo === 'csv_costos') {
         const actuales = obtenerCostosGuardados();
@@ -4707,6 +5202,7 @@
           registradoPor: obtenerUsuarioActivo().nombre
         }));
         guardarListaCostos([...actuales, ...importados]);
+        for (const k of importados) await guardarCostoRemoto(k);
         registrarBitacora(`Importó ${importados.length} registros de costos desde CSV`);
       } else {
         const actuales = obtenerContratosBD();
@@ -4722,11 +5218,16 @@
           creadoPor: r.trazabilidad || obtenerUsuarioActivo().nombre
         }));
         localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify([...actuales, ...importados]));
+        if (supabaseClient) {
+          for (const c of importados) {
+            await supabaseClient.from(TABLAS_AE.contratos).upsert(contratoAppASupabase(c), { onConflict: 'folio' });
+          }
+        }
         registrarBitacora(`Importó ${importados.length} contratos desde CSV`);
       }
 
       cancelarVistaPreviaRespaldo();
-      initializeApp();
+      await initializeApp();
       mostrarToast('Datos restaurados correctamente.');
     }
 
