@@ -2320,7 +2320,7 @@
       </div>
     </div>
   </div>
-   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Jad6Kx1gBKNSPgeozPhpPw_x1QjiD8X';
@@ -2509,7 +2509,7 @@
       registrado_por: item.registrado_por || item.registradoPor || usuarioEtiqueta,
       updated_at: new Date().toISOString()
     };
-    if (item.id) row.id = item.id;
+    if (item.id !== undefined && item.id !== null && String(item.id).trim() !== '') row.id = item.id;
     return row;
   }
 
@@ -2545,7 +2545,7 @@
       monto: aNumeroSeguro(g.monto, 0),
       registrado_por: g.registrado_por || g.registradoPor || usuarioEtiqueta
     };
-    if (g.id) row.id = g.id;
+    if (g.id !== undefined && g.id !== null && String(g.id).trim() !== '') row.id = g.id;
     return row;
   }
 
@@ -2603,7 +2603,7 @@
       registrado_por: item.registrado_por || item.registradoPor || usuarioEtiqueta,
       updated_at: new Date().toISOString()
     };
-    if (item.id) row.id = item.id;
+    if (item.id !== undefined && item.id !== null && String(item.id).trim() !== '') row.id = item.id;
     return row;
   }
 
@@ -2658,9 +2658,7 @@
   // ==========================================
   async function subirRespaldoASupabase(payload) {
     const cliente = window.supabaseClient;
-    if (!cliente) {
-      throw new Error('supabaseClient no está inicializado; revisa SUPABASE_ANON_KEY.');
-    }
+    if (!cliente) throw new Error('supabaseClient no está inicializado; revisa SUPABASE_ANON_KEY.');
 
     const usuarioEtiqueta = obtenerUsuarioActivo()?.nombre || 'Dirección General';
     const usuarios = Array.isArray(payload.usuarios) ? payload.usuarios.map(usuarioAppASupabase) : [];
@@ -2691,30 +2689,6 @@
     }
   }
 
-  async function cargarEstadoCompartido() {
-    const cliente = window.supabaseClient;
-    if (!cliente) return null;
-
-    const resultado = { usuarios: [], contratos: [], inventario: [], gastos: [], costos: [] };
-    const consultas = [
-      { clave: 'usuarios', tabla: TABLAS_AE.usuarios, mapper: usuarioSupabaseAApp },
-      { clave: 'contratos', tabla: TABLAS_AE.contratos, mapper: contratoSupabaseAApp },
-      { clave: 'inventario', tabla: TABLAS_AE.inventario, mapper: inventarioSupabaseAApp },
-      { clave: 'gastos', tabla: TABLAS_AE.gastos, mapper: gastoSupabaseAApp },
-      { clave: 'costos', tabla: TABLAS_AE.costos, mapper: costoSupabaseAApp }
-    ];
-
-    for (const c of consultas) {
-      const { data, error } = await cliente.from(c.tabla).select('*');
-      if (error) {
-        console.error(`Error al leer ${c.tabla}:`, error.message);
-        return null;
-      }
-      resultado[c.clave] = (data || []).map(c.mapper);
-    }
-    return resultado;
-  }
-
   async function upsertUsuarioRemoto(usuario) {
     const cliente = window.supabaseClient;
     if (!cliente || !usuario?.username) return;
@@ -2738,12 +2712,14 @@
     const cliente = window.supabaseClient;
     if (!cliente || !item?.idContrato) return null;
     const payload = inventarioAppASupabase(item);
-    const { data: existentes } = await cliente
-      .from(TABLAS_AE.inventario)
-      .select('id')
-      .eq('folio_contrato', payload.folio_contrato)
-      .limit(1);
-    if (existentes && existentes.length > 0 && !payload.id) payload.id = existentes[0].id;
+    if (!payload.id) {
+      const { data: existentes } = await cliente
+        .from(TABLAS_AE.inventario)
+        .select('id')
+        .eq('folio_contrato', payload.folio_contrato)
+        .limit(1);
+      if (existentes && existentes.length > 0) payload.id = existentes[0].id;
+    }
 
     const { data, error } = await cliente.from(TABLAS_AE.inventario).upsert(payload).select();
     if (error) {
@@ -2755,9 +2731,19 @@
 
   async function eliminarInventarioRemoto(item) {
     const cliente = window.supabaseClient;
-    if (!cliente || !item) return;
-    if (item.id) await cliente.from(TABLAS_AE.inventario).delete().eq('id', item.id);
-    else if (item.idContrato) await cliente.from(TABLAS_AE.inventario).delete().eq('folio_contrato', item.idContrato);
+    if (!cliente || !item) return false;
+    let query = cliente.from(TABLAS_AE.inventario).delete();
+    if (item.id !== undefined && item.id !== null && String(item.id).trim() !== '') {
+      query = query.eq('id', item.id);
+    } else if (item.idContrato) {
+      query = query.eq('folio_contrato', item.idContrato);
+    }
+    const { error } = await query;
+    if (error) {
+      console.error('Error eliminando inventario en Supabase:', error.message);
+      return false;
+    }
+    return true;
   }
 
   async function guardarGastoRemoto(gasto) {
@@ -2773,21 +2759,42 @@
 
   async function eliminarGastoRemoto(gasto) {
     const cliente = window.supabaseClient;
-    if (!cliente || !gasto?.id) return;
-    const { error } = await cliente.from(TABLAS_AE.gastos).delete().eq('id', gasto.id);
-    if (error) console.error('Error eliminando gasto en Supabase:', error.message);
+    if (!cliente || !gasto) return false;
+
+    let query = cliente.from(TABLAS_AE.gastos).delete();
+    if (gasto.id !== undefined && gasto.id !== null && String(gasto.id).trim() !== '') {
+      query = query.eq('id', gasto.id);
+    } else {
+      const folio = String(gasto.folio_contrato || gasto.idContrato || '').trim();
+      const fecha = aFechaISO(gasto.fecha);
+      const monto = aNumeroSeguro(gasto.monto, 0);
+      if (folio) query = query.eq('folio_contrato', folio);
+      else query = query.is('folio_contrato', null);
+      if (fecha) query = query.eq('fecha', fecha);
+      if (gasto.concepto) query = query.eq('concepto', String(gasto.concepto).trim());
+      query = query.eq('monto', monto);
+    }
+
+    const { error } = await query;
+    if (error) {
+      console.error('Error eliminando gasto en Supabase:', error.message);
+      return false;
+    }
+    return true;
   }
 
   async function guardarCostoRemoto(costo) {
     const cliente = window.supabaseClient;
     if (!cliente || !costo?.idContrato) return null;
     const payload = costoAppASupabase(costo);
-    const { data: existentes } = await cliente
-      .from(TABLAS_AE.costos)
-      .select('id')
-      .eq('folio_contrato', payload.folio_contrato)
-      .limit(1);
-    if (existentes && existentes.length > 0 && !payload.id) payload.id = existentes[0].id;
+    if (!payload.id) {
+      const { data: existentes } = await cliente
+        .from(TABLAS_AE.costos)
+        .select('id')
+        .eq('folio_contrato', payload.folio_contrato)
+        .limit(1);
+      if (existentes && existentes.length > 0) payload.id = existentes[0].id;
+    }
 
     const { data, error } = await cliente.from(TABLAS_AE.costos).upsert(payload).select();
     if (error) {
@@ -2799,9 +2806,19 @@
 
   async function eliminarCostoRemoto(costo) {
     const cliente = window.supabaseClient;
-    if (!cliente || !costo) return;
-    if (costo.id) await cliente.from(TABLAS_AE.costos).delete().eq('id', costo.id);
-    else if (costo.idContrato) await cliente.from(TABLAS_AE.costos).delete().eq('folio_contrato', costo.idContrato);
+    if (!cliente || !costo) return false;
+    let query = cliente.from(TABLAS_AE.costos).delete();
+    if (costo.id !== undefined && costo.id !== null && String(costo.id).trim() !== '') {
+      query = query.eq('id', costo.id);
+    } else if (costo.idContrato) {
+      query = query.eq('folio_contrato', costo.idContrato);
+    }
+    const { error } = await query;
+    if (error) {
+      console.error('Error eliminando costo en Supabase:', error.message);
+      return false;
+    }
+    return true;
   }
 
   async function sincronizarTodoDesdeSupabase() {
@@ -2816,19 +2833,19 @@
       cliente.from(TABLAS_AE.costos).select('*').order('created_at', { ascending: false })
     ]);
 
-    if (!resUsr.error && Array.isArray(resUsr.data) && resUsr.data.length > 0) {
+    if (!resUsr.error && Array.isArray(resUsr.data)) {
       guardarUsuariosBD(resUsr.data.map(usuarioSupabaseAApp));
     }
-    if (!resCtr.error && Array.isArray(resCtr.data) && resCtr.data.length > 0) {
+    if (!resCtr.error && Array.isArray(resCtr.data)) {
       localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(resCtr.data.map(contratoSupabaseAApp)));
     }
-    if (!resInv.error && Array.isArray(resInv.data) && resInv.data.length > 0) {
+    if (!resInv.error && Array.isArray(resInv.data)) {
       localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(resInv.data.map(inventarioSupabaseAApp)));
     }
-    if (!resGas.error && Array.isArray(resGas.data) && resGas.data.length > 0) {
+    if (!resGas.error && Array.isArray(resGas.data)) {
       localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify(resGas.data.map(gastoSupabaseAApp)));
     }
-    if (!resCos.error && Array.isArray(resCos.data) && resCos.data.length > 0) {
+    if (!resCos.error && Array.isArray(resCos.data)) {
       guardarListaCostos(resCos.data.map(costoSupabaseAApp));
     }
     return true;
@@ -3307,13 +3324,19 @@
     const lista = obtenerGastosBD();
     const removed = lista[index];
     if (!removed) return;
-    await eliminarGastoRemoto(removed);
+
+    const ok = await eliminarGastoRemoto(removed);
+    if (!ok) {
+      mostrarToast('No se pudo eliminar el gasto en Supabase; no se borró local.');
+      return;
+    }
+
     lista.splice(index, 1);
     guardarGastosBD(lista);
     registrarBitacora(`Eliminó gasto "${removed.concepto || ''}"`);
     mostrarGastos();
     actualizarDashboard();
-    mostrarToast('Gasto eliminado.');
+    mostrarToast('Gasto eliminado en Supabase y local.');
   }
 
   function resetearFormGasto() {
@@ -3425,15 +3448,13 @@
 
   async function obtenerContratosRemotos() {
     const localLista = obtenerContratosBD();
-    if (!supabaseClient) return localLista;
-    const { data, error } = await supabaseClient.from(TABLAS_AE.contratos).select('*').order('updated_at', { ascending: false });
+    const cliente = window.supabaseClient;
+    if (!cliente) return localLista;
+    const { data, error } = await cliente.from(TABLAS_AE.contratos).select('*').order('updated_at', { ascending: false });
     if (error) { console.error('Error leyendo contratos desde Supabase:', error.message); return localLista; }
-    if (Array.isArray(data) && data.length > 0) {
-      const convertidos = data.map(contratoSupabaseAApp);
-      localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(convertidos));
-      return convertidos;
-    }
-    return localLista;
+    const convertidos = (data || []).map(contratoSupabaseAApp);
+    localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(convertidos));
+    return convertidos;
   }
 
   function generarNuevoId() {
@@ -3548,8 +3569,9 @@
     contratoData.creadoPor = anterior?.creadoPor || etiquetaUsuario;
     contratoData.actualizadoPor = etiquetaUsuario;
 
-    if (supabaseClient) {
-      const { error } = await supabaseClient
+    const clienteSupabase = window.supabaseClient;
+    if (clienteSupabase) {
+      const { error } = await clienteSupabase
         .from(TABLAS_AE.contratos)
         .upsert(contratoAppASupabase(contratoData, etiquetaUsuario), { onConflict: 'folio' });
       if (error) {
@@ -3594,8 +3616,9 @@
     const actualizadoPor = `${usuario.nombre} (${usuario.rol})`;
     const folio = contratos[index].iIdContrato || contratos[index].folio;
     contratos[index] = { ...contratos[index], iEstatusContrato: nuevoEstatus, estatus: nuevoEstatus, actualizadoPor };
-    if (supabaseClient && folio) {
-      const { error } = await supabaseClient
+    const clienteSupabase = window.supabaseClient;
+    if (clienteSupabase && folio) {
+      const { error } = await clienteSupabase
         .from(TABLAS_AE.contratos)
         .upsert(contratoAppASupabase(contratos[index], actualizadoPor), { onConflict: 'folio' });
       if (error) console.error('Error actualizando estatus en Supabase:', error.message);
@@ -3758,9 +3781,14 @@
     const target = contratos[index];
     if (!target) return;
     const folio = target.iIdContrato || target.folio;
-    if (supabaseClient && folio) {
-      const { error } = await supabaseClient.from(TABLAS_AE.contratos).delete().eq('folio', folio);
-      if (error) console.error('Error eliminando contrato en Supabase:', error.message);
+    const clienteSupabase = window.supabaseClient;
+    if (clienteSupabase && folio) {
+      const { error } = await clienteSupabase.from(TABLAS_AE.contratos).delete().eq('folio', folio);
+      if (error) {
+        console.error('Error eliminando contrato en Supabase:', error.message);
+        mostrarToast('No se pudo eliminar el contrato en Supabase.');
+        return;
+      }
     }
     contratos.splice(index, 1);
     localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(contratos));
@@ -3846,7 +3874,8 @@
     const inventario = obtenerInventarioBD();
     const removed = inventario[index];
     if (!removed) return;
-    await eliminarInventarioRemoto(removed);
+    const ok = await eliminarInventarioRemoto(removed);
+    if (!ok) { mostrarToast('No se pudo eliminar en Supabase.'); return; }
     inventario.splice(index, 1);
     localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(inventario));
     registrarBitacora(`Eliminó registro de inventario para ${removed.idContrato}`);
@@ -4083,7 +4112,8 @@
     const lista = obtenerCostosGuardados();
     const removed = lista[index];
     if (!removed) return;
-    await eliminarCostoRemoto(removed);
+    const ok = await eliminarCostoRemoto(removed);
+    if (!ok) { mostrarToast('No se pudo eliminar en Supabase.'); return; }
     lista.splice(index, 1);
     guardarListaCostos(lista);
     registrarBitacora(`Eliminó registro de costos de ${removed.idContrato}`);
@@ -4287,23 +4317,28 @@
 
   async function confirmarRestauracionRespaldo() {
     if (!respaldoPendiente) return;
-    if (!supabaseClient) mostrarToast('Aviso: sin conexión a Supabase; se guardará solo en este navegador.');
+    const cliente = window.supabaseClient;
+    if (!cliente) mostrarToast('Aviso: sin conexión a Supabase; se guardará solo en este navegador.');
 
     if (respaldoPendiente.tipo === 'json') {
       const d = respaldoPendiente.datos;
+      if (cliente) {
+        try {
+          await cliente.from(TABLAS_AE.gastos).delete().not('id', 'is', null);
+          await cliente.from(TABLAS_AE.inventario).delete().not('id', 'is', null);
+          await cliente.from(TABLAS_AE.costos).delete().not('id', 'is', null);
+          await subirRespaldoASupabase(d);
+        } catch (err) {
+          console.error(err.message);
+          mostrarToast(`Error al subir a Supabase: ${err.message}`);
+          return;
+        }
+      }
       localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify(d.contratos));
       localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify(d.inventario));
       localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify(d.gastos));
       localStorage.setItem(STORAGE_KEY_COSTOS, JSON.stringify(d.costos));
       localStorage.setItem(STORAGE_KEY_USUARIOS, JSON.stringify(d.usuarios));
-      if (supabaseClient) {
-        try {
-          await subirRespaldoASupabase(d);
-        } catch (err) {
-          console.error(err.message);
-          mostrarToast(`Error al subir a Supabase: ${err.message}`);
-        }
-      }
       registrarBitacora('Restauró respaldo completo desde archivo JSON');
     } else if (respaldoPendiente.tipo === 'csv_gastos') {
       const actuales = obtenerGastosBD();
@@ -4312,8 +4347,9 @@
         idContrato: r['id contrato'] || '', categoria: r.categoria || 'Importado', concepto: r.concepto || 'Gasto CSV',
         metodoPago: r['metodo de pago'] || 'Efectivo', monto: limpiarNumero(r.monto), registradoPor: r.registro || obtenerUsuarioActivo().nombre
       }));
-      localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify([...actuales, ...importados]));
-      for (const g of importados) await guardarGastoRemoto(g);
+      const guardados = [];
+      for (const g of importados) guardados.push((await guardarGastoRemoto(g)) || g);
+      localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify([...actuales, ...guardados]));
       registrarBitacora(`Importó ${importados.length} gastos desde CSV`);
     } else if (respaldoPendiente.tipo === 'csv_costos') {
       const actuales = obtenerCostosGuardados();
@@ -4326,8 +4362,9 @@
         gastosExtras: limpiarNumero(r.extras || r['gastos extras']), costoTotal: limpiarNumero(r['costo total']),
         utilidad: limpiarNumero(r.utilidad), notas: 'Importado desde CSV', registradoPor: obtenerUsuarioActivo().nombre
       }));
-      guardarListaCostos([...actuales, ...importados]);
-      for (const k of importados) await guardarCostoRemoto(k);
+      const guardados = [];
+      for (const k of importados) guardados.push((await guardarCostoRemoto(k)) || k);
+      guardarListaCostos([...actuales, ...guardados]);
       registrarBitacora(`Importó ${importados.length} registros de costos desde CSV`);
     } else {
       const actuales = obtenerContratosBD();
@@ -4339,13 +4376,14 @@
         iValorTotal: String(limpiarNumero(r['precio de venta'] || r['precio venta'])),
         iAnticipo: String(limpiarNumero(r.anticipo)), creadoPor: r.trazabilidad || obtenerUsuarioActivo().nombre
       }));
-      localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify([...actuales, ...importados]));
-      if (supabaseClient) {
-        for (const c of importados) await supabaseClient.from(TABLAS_AE.contratos).upsert(contratoAppASupabase(c), { onConflict: 'folio' });
+      if (cliente) {
+        for (const c of importados) await cliente.from(TABLAS_AE.contratos).upsert(contratoAppASupabase(c), { onConflict: 'folio' });
       }
+      localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify([...actuales, ...importados]));
       registrarBitacora(`Importó ${importados.length} contratos desde CSV`);
     }
     cancelarVistaPreviaRespaldo();
+    await sincronizarTodoDesdeSupabase();
     await initializeApp();
     mostrarToast('Datos restaurados correctamente.');
   }
@@ -4384,45 +4422,52 @@
 
   async function initializeApp() {
     inyectarLogosAE();
-    if (obtenerUsuariosBD().length === 0) {
-      const usuariosSemilla = [
-        { nombre: 'Arq. Roberto Mendoza', username: 'direccion.ae', password: '123', rol: 'Dirección General', preferences: { theme: 'light', density: 'comfortable', accent: '#610808' } },
-        { nombre: 'Lic. Mariana Cruz', username: 'admin.ae', password: '123', rol: 'Administración', preferences: { theme: 'light', density: 'comfortable', accent: '#610808' } },
-        { nombre: 'Ing. Carlos Herrera', username: 'fabrica.ae', password: '123', rol: 'Producción / Fábrica', preferences: { theme: 'light', density: 'compact', accent: '#610808' } }
-      ];
-      guardarUsuariosBD(usuariosSemilla);
-      if (!localStorage.getItem(STORAGE_KEY_SESION)) localStorage.setItem(STORAGE_KEY_SESION, usuariosSemilla[0].username);
-    }
-    if (obtenerContratosBD().length === 0) {
-      localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify([
-        { iIdContrato: 'AE-2026-001', iEstatusContrato: 'Activo', iCliente: 'Juan Pérez', iConcepto: 'Cocina Integral Moderna', iFechaCreacion: '2026-10-15', iFechaInstalacion: '2026-11-25', iValorTotal: '25000.00', iAnticipo: '10000.00', iPiezas: '5', creadoPor: 'Arq. Roberto Mendoza (Dirección General)' },
-        { iIdContrato: 'CTR-2026-002', iEstatusContrato: 'En fabricación', iCliente: 'Laura Sánchez', iConcepto: 'Vestidor y Closets Residenciales', iFechaCreacion: '2026-10-22', iFechaInstalacion: '2026-12-05', iValorTotal: '42000.00', iAnticipo: '21000.00', iPiezas: '6', creadoPor: 'Lic. Mariana Cruz (Administración)' },
-        { iIdContrato: 'CTR-2026-003', iEstatusContrato: 'Activo', iCliente: 'Carlos Domínguez', iConcepto: 'Cocina con Isla de Cuarzo', iFechaCreacion: '2026-11-02', iFechaInstalacion: '2026-12-18', iValorTotal: '58000.00', iAnticipo: '29000.00', iPiezas: '8', creadoPor: 'Arq. Roberto Mendoza (Dirección General)' }
-      ]));
-    }
-    if (obtenerInventarioBD().length === 0) {
-      localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify([
-        { idContrato: 'AE-2026-001', cliente: 'Juan Pérez', producto: 'Cocina Integral Moderna', pzTotales: 5, pzFabricadas: 3, fechaFabricacion: '2026-10-20', fechaFinalizacion: '2026-11-25', estatus: 'En proceso' },
-        { idContrato: 'CTR-2026-002', cliente: 'Laura Sánchez', producto: 'Vestidor y Closets Residenciales', pzTotales: 6, pzFabricadas: 2, fechaFabricacion: '2026-10-26', fechaFinalizacion: '2026-12-05', estatus: 'En proceso' }
-      ]));
-    }
-    if (obtenerGastosBD().length === 0) {
-      localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify([
-        { fecha: '2026-10-18', tipoImputacion: 'contrato', idContrato: 'AE-2026-001', categoria: 'Herrajes', concepto: 'Bisagras cierre lento y correderas ocultas', metodoPago: 'Transferencia Bancaria', monto: 4200, registradoPor: 'Lic. Mariana Cruz (Administración)' },
-        { fecha: '2026-11-04', tipoImputacion: 'general', idContrato: '', categoria: 'Despacho / Taller', concepto: 'Energía eléctrica y consumibles de oficina', metodoPago: 'Tarjeta de Débito', monto: 2850, registradoPor: 'Arq. Roberto Mendoza (Dirección General)' }
-      ]));
-    }
-    if (obtenerCostosGuardados().length === 0) {
-      guardarListaCostos([{
-        idContrato: 'AE-2026-001', cliente: 'Juan Pérez', producto: 'Cocina Integral Moderna', precioVenta: 25000,
-        tableros: 6500, herrajes: 3200, maquilaArmado: 2100, piedras: 0, maquilaPiedra: 0, chapeo: 1200,
-        corte: 900, manoObra: 2500, gastosExtras: 600, costoTotal: 17000, utilidad: 8000,
-        notas: 'Costo base registrado', registradoPor: 'Arq. Roberto Mendoza (Dirección General)'
-      }]);
-    }
-    if (obtenerBitacoraBD().length === 0) registrarBitacora('Inicializó el sistema con datos de respaldo operativos');
+    const synced = await sincronizarTodoDesdeSupabase();
 
-    await sincronizarTodoDesdeSupabase();
+    if (!synced) {
+      if (obtenerUsuariosBD().length === 0) {
+        const usuariosSemilla = [
+          { nombre: 'Arq. Roberto Mendoza', username: 'direccion.ae', password: '123', rol: 'Dirección General', preferences: { theme: 'light', density: 'comfortable', accent: '#610808' } },
+          { nombre: 'Lic. Mariana Cruz', username: 'admin.ae', password: '123', rol: 'Administración', preferences: { theme: 'light', density: 'comfortable', accent: '#610808' } },
+          { nombre: 'Ing. Carlos Herrera', username: 'fabrica.ae', password: '123', rol: 'Producción / Fábrica', preferences: { theme: 'light', density: 'compact', accent: '#610808' } }
+        ];
+        guardarUsuariosBD(usuariosSemilla);
+        if (!localStorage.getItem(STORAGE_KEY_SESION)) localStorage.setItem(STORAGE_KEY_SESION, usuariosSemilla[0].username);
+      }
+      if (obtenerContratosBD().length === 0) {
+        localStorage.setItem(STORAGE_KEY_CONTRATOS, JSON.stringify([
+          { iIdContrato: 'AE-2026-001', iEstatusContrato: 'Activo', iCliente: 'Juan Pérez', iConcepto: 'Cocina Integral Moderna', iFechaCreacion: '2026-10-15', iFechaInstalacion: '2026-11-25', iValorTotal: '25000.00', iAnticipo: '10000.00', iPiezas: '5', creadoPor: 'Arq. Roberto Mendoza (Dirección General)' },
+          { iIdContrato: 'CTR-2026-002', iEstatusContrato: 'En fabricación', iCliente: 'Laura Sánchez', iConcepto: 'Vestidor y Closets Residenciales', iFechaCreacion: '2026-10-22', iFechaInstalacion: '2026-12-05', iValorTotal: '42000.00', iAnticipo: '21000.00', iPiezas: '6', creadoPor: 'Lic. Mariana Cruz (Administración)' },
+          { iIdContrato: 'CTR-2026-003', iEstatusContrato: 'Activo', iCliente: 'Carlos Domínguez', iConcepto: 'Cocina con Isla de Cuarzo', iFechaCreacion: '2026-11-02', iFechaInstalacion: '2026-12-18', iValorTotal: '58000.00', iAnticipo: '29000.00', iPiezas: '8', creadoPor: 'Arq. Roberto Mendoza (Dirección General)' }
+        ]));
+      }
+      if (obtenerInventarioBD().length === 0) {
+        localStorage.setItem(STORAGE_KEY_INVENTARIO, JSON.stringify([
+          { idContrato: 'AE-2026-001', cliente: 'Juan Pérez', producto: 'Cocina Integral Moderna', pzTotales: 5, pzFabricadas: 3, fechaFabricacion: '2026-10-20', fechaFinalizacion: '2026-11-25', estatus: 'En proceso' },
+          { idContrato: 'CTR-2026-002', cliente: 'Laura Sánchez', producto: 'Vestidor y Closets Residenciales', pzTotales: 6, pzFabricadas: 2, fechaFabricacion: '2026-10-26', fechaFinalizacion: '2026-12-05', estatus: 'En proceso' }
+        ]));
+      }
+      if (obtenerGastosBD().length === 0) {
+        localStorage.setItem(STORAGE_KEY_GASTOS, JSON.stringify([
+          { fecha: '2026-10-18', tipoImputacion: 'contrato', idContrato: 'AE-2026-001', categoria: 'Herrajes', concepto: 'Bisagras cierre lento y correderas ocultas', metodoPago: 'Transferencia Bancaria', monto: 4200, registradoPor: 'Lic. Mariana Cruz (Administración)' },
+          { fecha: '2026-11-04', tipoImputacion: 'general', idContrato: '', categoria: 'Despacho / Taller', concepto: 'Energía eléctrica y consumibles de oficina', metodoPago: 'Tarjeta de Débito', monto: 2850, registradoPor: 'Arq. Roberto Mendoza (Dirección General)' }
+        ]));
+      }
+      if (obtenerCostosGuardados().length === 0) {
+        guardarListaCostos([{
+          idContrato: 'AE-2026-001', cliente: 'Juan Pérez', producto: 'Cocina Integral Moderna', precioVenta: 25000,
+          tableros: 6500, herrajes: 3200, maquilaArmado: 2100, piedras: 0, maquilaPiedra: 0, chapeo: 1200,
+          corte: 900, manoObra: 2500, gastosExtras: 600, costoTotal: 17000, utilidad: 8000,
+          notas: 'Costo base registrado', registradoPor: 'Arq. Roberto Mendoza (Dirección General)'
+        }]);
+      }
+    }
+
+    if (!localStorage.getItem(STORAGE_KEY_SESION)) {
+      const primero = obtenerUsuariosBD()[0]?.username || 'direccion.ae';
+      localStorage.setItem(STORAGE_KEY_SESION, primero);
+    }
+    if (obtenerBitacoraBD().length === 0) registrarBitacora('Inicializó el sistema con sincronización en la nube');
 
     const usuarioActivo = obtenerUsuarioActivo();
     aplicarPreferenciasUsuario(usuarioActivo);
@@ -4446,3 +4491,5 @@
 
   window.addEventListener('DOMContentLoaded', initializeApp);
 </script>
+</body>
+</html>
