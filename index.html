@@ -2324,7 +2324,7 @@
 <script>
   const SUPABASE_URL = 'https://ooplaztfjlhgxndroewz.supabase.co';
   // Pega aquí tu clave pública anon/publishable real desde Supabase -> Project Settings -> API Keys
-  const SUPABASE_ANON_KEY = 'Jad6Kx1gBKNSPgeozPhpPw_x1QjiD8X';
+  const SUPABASE_ANON_KEY = 'sb_publishable_Jad6Kx1gBKNSPgeozPhpPw_x1QjiD8X';
 
   const TABLAS_AE = {
     usuarios: 'usuarios_ae',
@@ -2340,7 +2340,7 @@
       typeof SUPABASE_ANON_KEY === 'string' &&
       SUPABASE_ANON_KEY.trim().length > 20 &&
       !SUPABASE_ANON_KEY.includes('TU_CLAVE_AQUI') &&
-      SUPABASE_ANON_KEY !== 'Jad6Kx1gBKNSPgeozPhpPw_x1QjiD8X';
+      SUPABASE_ANON_KEY !== 'sb_publishable_Jad6Kx1gBKNSPgeozPhpPw_x1QjiD8X';
 
     if (window.supabase && SUPABASE_URL && claveValida) {
       window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
