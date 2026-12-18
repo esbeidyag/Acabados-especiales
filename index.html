@@ -2351,7 +2351,8 @@
     console.error('Error al inicializar supabaseClient:', err);
   }
 
-  var supabaseClient = window.supabaseClient;
+window.supabaseClient = window.supabase.createClient(SUPABASE_URL, claveLimpia);
+var supabaseClient = window.supabaseClient;
 
   const STORAGE_KEY_CONTRATOS = 'db_contratos_ae';
   const STORAGE_KEY_INVENTARIO = 'db_inventario_ae';
