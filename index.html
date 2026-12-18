@@ -2335,23 +2335,22 @@
 
   window.supabaseClient = null;
   try {
+    const claveLimpia = typeof SUPABASE_ANON_KEY === 'string' ? SUPABASE_ANON_KEY.trim() : '';
     const claveValida =
-      typeof SUPABASE_ANON_KEY === 'string' &&
-      SUPABASE_ANON_KEY.trim().length > 20 &&
-      !SUPABASE_ANON_KEY.includes('TU_CLAVE_AQUI') &&
-      SUPABASE_ANON_KEY !== 'sb_publishable_Jad6Kx1gBKNSPgeozPhpPw_x1QjiD8X';
+      claveLimpia.length > 20 &&
+      !claveLimpia.includes('PEGA_AQUI') &&
+      !claveLimpia.includes('TU_ANON_KEY') &&
+      !claveLimpia.includes('TU_CLAVE_AQUI') &&
+      claveLimpia !== 'ooplaztfjlhgxndroewz';
 
     if (window.supabase && SUPABASE_URL && claveValida) {
-      window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      window.supabaseClient = window.supabase.createClient(SUPABASE_URL, claveLimpia);
     } else {
       console.error('Falta configurar SUPABASE_ANON_KEY real en index.html');
     }
   } catch (err) {
     console.error('Error al inicializar supabaseClient:', err);
   }
-
-window.supabaseClient = window.supabase.createClient(SUPABASE_URL, claveLimpia);
-var supabaseClient = window.supabaseClient;
 
   const STORAGE_KEY_CONTRATOS = 'db_contratos_ae';
   const STORAGE_KEY_INVENTARIO = 'db_inventario_ae';
