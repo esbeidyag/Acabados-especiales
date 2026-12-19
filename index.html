@@ -1,4 +1,5 @@
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -990,6 +991,80 @@
         page-break-after: auto !important;
       }
     }
+
+    /* Pantalla exclusiva de acceso al abrir la app */
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      background: var(--bg-app);
+    }
+
+    .auth-card {
+      width: min(420px, 92vw);
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      border-top: 5px solid #610808;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .auth-tabs .active {
+      background: #610808;
+      color: #fff;
+    }
+
+    .auth-error {
+      color: #9b1c1c;
+      min-height: 1.25rem;
+      font-size: 0.9rem;
+    }
+
+    .auth-card form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .auth-card label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .auth-card input,
+    .auth-card select {
+      width: 100%;
+      display: block;
+    }
+
+    .auth-card button[type="submit"] {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #610808;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Oculta por completo el sistema hasta iniciar sesión */
+    #appShell.is-locked {
+      display: none;
+    }
   </style>
 </head>
 <body onload="initializeApp()">
@@ -1044,6 +1119,48 @@
     </nav>
 
     <div class="main-content">
+
+     <div id="authGate" class="auth-gate" role="dialog" aria-modal="true">
+  <div class="auth-card">
+    <h2 style="color:#610808; margin-bottom:4px;">Acabados Especiales</h2>
+    <p style="font-size:0.85rem; color:#6b7280; margin-bottom:12px;">
+      Inicia sesión o crea una cuenta para ingresar.
+    </p>
+
+    <div class="auth-tabs">
+      <button type="button" id="btnTabLogin" class="btn active">Iniciar sesión</button>
+      <button type="button" id="btnTabRegister" class="btn">Crear cuenta</button>
+    </div>
+
+    <form id="authGateForm">
+      <label id="regNameGroup" style="display:none;">
+        Nombre completo
+        <input type="text" id="authName" placeholder="Ej. Ana López">
+      </label>
+
+      <label>
+        Correo electrónico
+        <input type="email" id="authEmail" required placeholder="correo@acabados.mx">
+      </label>
+
+      <label>
+        Contraseña
+        <input type="password" id="authPassword" required minlength="6" placeholder="••••••••">
+      </label>
+
+      <label id="regRoleGroup" style="display:none;">
+        Rol al registrarte
+        <select id="authRole">
+          <option value="Usuario">Usuario (solo Contratos y Tiempos de Entrega)</option>
+          <option value="Dirección General">Dirección General (acceso total)</option>
+        </select>
+      </label>
+
+      <p id="authGateError" class="auth-error"></p>
+      <button type="submit" id="authSubmitBtn">Entrar</button>
+    </form>
+  </div>
+</div>
       <!-- 1. DASHBOARD -->
       <div id="dashboard" class="tab-content active">
         <div class="content-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
@@ -4488,6 +4605,191 @@
     mostrarGastos(); poblarSelectContratosCostos(); mostrarTablaCostos();
     actualizarVistaPrevia(); actualizarDashboard();
   }
+
+const AE_AUTH_USERS_KEY = "ae_auth_users_v1";
+const AE_AUTH_SESSION_KEY = "ae_session_v1";
+
+const AE_ROLE_TABS = {
+  "Dirección General": [
+    "dashboard",
+    "contrato",
+    "Tiempos de Entrega",
+    "Fabrica",
+    "gastos",
+    "inventario",
+    "Costos",
+    "Usuario",
+    "configuracion"
+  ],
+  "Usuario": [
+    "contrato",
+    "Tiempos de Entrega"
+  ]
+};
+
+function getAuthUsers() {
+  return JSON.parse(localStorage.getItem(AE_AUTH_USERS_KEY) || "[]");
+}
+
+function saveAuthUsers(users) {
+  localStorage.setItem(AE_AUTH_USERS_KEY, JSON.stringify(users));
+}
+
+function getActiveSession() {
+  return JSON.parse(localStorage.getItem(AE_AUTH_SESSION_KEY) || "null");
+}
+
+function isDirectorSession(session) {
+  return session?.role === "Dirección General";
+}
+
+function getAllowedTabs(session) {
+  if (!session) return [];
+  return isDirectorSession(session)
+    ? AE_ROLE_TABS["Dirección General"]
+    : AE_ROLE_TABS["Usuario"];
+}
+
+/**
+ * Controla el acceso global:
+ * - Sin sesión: oculta #appShell y muestra solo #authGate.
+ * - Con sesión: muestra #appShell, oculta enlaces no permitidos y
+ *   devuelve el primer apartado autorizado si intentan entrar a otro.
+ */
+function controlarAcceso(tabSolicitado = null) {
+  const session = getActiveSession();
+  const authGate = document.getElementById("authGate");
+  const appShell = document.getElementById("appShell");
+
+  if (!session) {
+    if (authGate) authGate.style.display = "grid";
+    if (appShell) appShell.classList.add("is-locked");
+    return { allowed: false, targetTab: null, session: null };
+  }
+
+  if (authGate) authGate.style.display = "none";
+  if (appShell) appShell.classList.remove("is-locked");
+
+  const allowedTabs = getAllowedTabs(session);
+  const esDireccion = isDirectorSession(session);
+
+  // Ocultar/mostrar pestañas del menú lateral según el rol
+  document.querySelectorAll(".nav-menu .nav-link").forEach((link) => {
+    const match = link.getAttribute("onclick")?.match(/showTab\('([^']+)'/);
+    const tabName = match ? match[1] : "";
+    const permitido = allowedTabs.includes(tabName);
+    const item = link.closest(".nav-item") || link;
+    item.style.display = permitido ? "" : "none";
+  });
+
+  // Actualizar recuadro de usuario en sidebar si existe
+  const nameEl = document.getElementById("sidebarActiveUserName");
+  const roleEl = document.getElementById("sidebarActiveUserRole");
+  if (nameEl) nameEl.textContent = session.name || session.email;
+  if (roleEl) roleEl.textContent = `Rol: ${session.role}`;
+
+  // Ocultar botón de gestión de usuario si no es Dirección General
+  const userBoxBtn = document.querySelector("#sidebarUserBox button");
+  if (userBoxBtn) {
+    userBoxBtn.style.display = esDireccion ? "" : "none";
+  }
+
+  const fallbackTab = esDireccion ? "dashboard" : "contrato";
+  const targetTab =
+    tabSolicitado && allowedTabs.includes(tabSolicitado)
+      ? tabSolicitado
+      : fallbackTab;
+
+  return {
+    allowed: !tabSolicitado || allowedTabs.includes(tabSolicitado),
+    targetTab,
+    session
+  };
+}
+
+function initAccessGate() {
+  let mode = "login";
+  const form = document.getElementById("authGateForm");
+  const tabLogin = document.getElementById("btnTabLogin");
+  const tabRegister = document.getElementById("btnTabRegister");
+  const nameGroup = document.getElementById("regNameGroup");
+  const roleGroup = document.getElementById("regRoleGroup");
+  const submitBtn = document.getElementById("authSubmitBtn");
+  const errorEl = document.getElementById("authGateError");
+
+  const setMode = (nextMode) => {
+    mode = nextMode;
+    errorEl.textContent = "";
+    tabLogin.classList.toggle("active", mode === "login");
+    tabRegister.classList.toggle("active", mode === "register");
+    nameGroup.style.display = mode === "register" ? "flex" : "none";
+    roleGroup.style.display = mode === "register" ? "flex" : "none";
+    submitBtn.textContent = mode === "login" ? "Entrar" : "Crear cuenta";
+  };
+
+  tabLogin?.addEventListener("click", () => setMode("login"));
+  tabRegister?.addEventListener("click", () => setMode("register"));
+
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    errorEl.textContent = "";
+
+    const email = document.getElementById("authEmail").value.trim().toLowerCase();
+    const password = document.getElementById("authPassword").value;
+    const users = getAuthUsers();
+
+    if (mode === "register") {
+      if (users.some((u) => u.email === email)) {
+        errorEl.textContent = "Ese correo ya está registrado.";
+        return;
+      }
+      const rawRole = document.getElementById("authRole").value;
+      const role = rawRole === "Dirección General" ? "Dirección General" : "Usuario";
+      const name = document.getElementById("authName").value.trim() || email.split("@")[0];
+
+      const newUser = { name, email, password, role };
+      users.push(newUser);
+      saveAuthUsers(users);
+      localStorage.setItem(AE_AUTH_SESSION_KEY, JSON.stringify({ name, email, role }));
+
+      const access = controlarAcceso(role === "Dirección General" ? "dashboard" : "contrato");
+      if (typeof showTab === "function") showTab(access.targetTab);
+      return;
+    }
+
+    const found = users.find((u) => u.email === email && u.password === password);
+    if (!found) {
+      errorEl.textContent = "Correo o contraseña incorrectos.";
+      return;
+    }
+
+    localStorage.setItem(
+      AE_AUTH_SESSION_KEY,
+      JSON.stringify({ name: found.name, email: found.email, role: found.role })
+    );
+
+    const access = controlarAcceso(found.role === "Dirección General" ? "dashboard" : "contrato");
+    if (typeof showTab === "function") showTab(access.targetTab);
+  });
+
+  // Envolver showTab existente para validar permisos en cada cambio de pestaña
+  if (typeof window.showTab === "function" && !window.__aeShowTabWrapped) {
+    const originalShowTab = window.showTab;
+    window.showTab = function guardedShowTab(tabName, event) {
+      const access = controlarAcceso(tabName);
+      if (!access.session) return;
+      return originalShowTab(access.targetTab, event);
+    };
+    window.__aeShowTabWrapped = true;
+  }
+
+  const initialAccess = controlarAcceso();
+  if (initialAccess.session && typeof window.showTab === "function") {
+    window.showTab(initialAccess.targetTab);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", initAccessGate);
 
   window.addEventListener('DOMContentLoaded', initializeApp);
 </script>
